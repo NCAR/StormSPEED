@@ -1,3 +1,4 @@
+#include "gfr_device_modes.h"
 !
 !-------------------------------------------------------------------------------
 ! dynamics - physics coupling module

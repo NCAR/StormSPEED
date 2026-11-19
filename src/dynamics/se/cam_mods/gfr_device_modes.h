@@ -1,0 +1,22 @@
+/* Device-coupling modes for the SE HOMME backend (GPU work, opt-in).
+ * CAM's configure keeps only the LAST -cppdefs value, so each testmod sets one
+ * macro naming its mode, and this header derives everything that mode implies.
+ *   SE_GFR_DEVICE_CHECK                  shadow check (answers unchanged)
+ *   SE_GFR_DEVICE_COUPLING               "Use": device remap, HOMME push/pull on
+ *   SE_GFR_DEVICE_RESIDENT               "Resident": device remap, push/pull off
+ *   SE_GFR_DEVICE_RESIDENT_KEEP_PULL     diagnostic: Resident, but keep the pull
+ *   SE_GFR_DEVICE_USE_SKIP_PULL          diagnostic: Use, but drop the pull     */
+#ifndef SE_GFR_DEVICE_MODES_H
+#define SE_GFR_DEVICE_MODES_H
+#if defined(SE_GFR_DEVICE_RESIDENT_KEEP_PULL)
+#  define SE_GFR_DEVICE_RESIDENT
+#  define SE_GFR_KEEP_PULL
+#endif
+#if defined(SE_GFR_DEVICE_USE_SKIP_PULL)
+#  define SE_GFR_DEVICE_COUPLING
+#  define SE_GFR_SKIP_PULL
+#endif
+#if defined(SE_GFR_DEVICE_RESIDENT) && !defined(SE_GFR_DEVICE_COUPLING)
+#  define SE_GFR_DEVICE_COUPLING
+#endif
+#endif

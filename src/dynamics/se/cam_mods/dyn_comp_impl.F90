@@ -1,3 +1,4 @@
+#include "gfr_device_modes.h"
 module dyn_comp_impl
 
 use bndry_mod,               only: bndry_exchangev

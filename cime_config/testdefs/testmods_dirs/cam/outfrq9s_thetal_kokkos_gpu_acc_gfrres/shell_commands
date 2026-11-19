@@ -4,3 +4,5 @@
 # FKESSLER-class cases, se_ftype=2, no restarts yet; dynamics-grid history
 # fields (DYN_*, VOR, DIV, FU/FV) are only current on diagnostics steps.
 ./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_RESIDENT'
+# Note: CAM's configure keeps only the last -cppdefs; SE_GFR_DEVICE_RESIDENT
+# implies SE_GFR_DEVICE_COUPLING through se/cam_mods/gfr_device_modes.h.

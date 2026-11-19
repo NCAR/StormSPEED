@@ -1,3 +1,4 @@
+#include "gfr_device_modes.h"
 !BOP
 !
 ! !MODULE: stepon -- FV Dynamics specific time-stepping

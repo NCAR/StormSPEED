@@ -1,3 +1,4 @@
+#include "gfr_device_modes.h"
 #if (defined(SE_GFR_DEVICE_CHECK) || defined(SE_GFR_DEVICE_COUPLING)) && defined(KOKKOS_TARGET)
 #define SE_GFR_DEVICE
 #endif

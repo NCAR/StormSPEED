@@ -1,3 +1,4 @@
+#include "gfr_device_modes.h"
 module se_backend_mod
    !----------------------------------------------------------------------------
    ! VPATH-selected F2003 Object-Oriented Strategy Backend for HOMME targets:
