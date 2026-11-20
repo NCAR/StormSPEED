@@ -13,6 +13,7 @@
 #include "SimulationParams.hpp"
 #include "TimeLevel.hpp"
 #include "ElementsForcing.hpp"
+#include "ElementsState.hpp"
 #include "Tracers.hpp"
 #include "Types.hpp"
 
@@ -155,6 +156,51 @@ void gfr_device_forcing_to_f90_c (double* ft_f, double* fm_f, double* fq_f, cons
           for (int q = 0; q < nqc; ++q)   fq90(ie,q,k,i,j) = fq(ie,q,i,j,ilev)[ivec];
         }
     }
+}
+
+// E1b (diagnosis of the forward-T difference): are the remap's INPUTS the same
+// on both sides?  Compares Hommexx's state at its own n0 with the Fortran state
+// arrays (theta-l_kokkos element_state) at the Fortran time level nt_f (1-based):
+// dp3d, vtheta_dp, phinh_i and the first tracer Q (water vapor), all elements.
+// out(1:4) = max|diff| for dp3d, vtheta_dp, phinh_i, Q;  out(5:8) = max|value|
+// (scale);  out(9) = C++ n0 (0-based);  out(10) = C++ use_moisture;
+// out(11) = C++ theta_hydrostatic_mode.
+void gfr_device_compare_inputs_c (const double* dp_f, const double* vth_f, const double* phi_f,
+                                  const double* q_f, const int nt_f, double* out) {
+  using namespace Homme;
+  auto& c = Context::singleton();
+  auto& st = c.get<ElementsState>();
+  auto& tr = c.get<Tracers>();
+  const auto& sp = c.get<SimulationParams>();
+  const int n0 = c.get<TimeLevel>().n0;
+  const int tf = nt_f - 1;
+  const int ne = st.num_elems();
+  HostViewUnmanaged<const Real*[NUM_TIME_LEVELS][NUM_PHYSICAL_LEV][NP][NP]>   dp90(dp_f, ne), vth90(vth_f, ne);
+  HostViewUnmanaged<const Real*[NUM_TIME_LEVELS][NUM_PHYSICAL_LEV+1][NP][NP]> phi90(phi_f, ne);
+  HostViewUnmanaged<const Real*[QSIZE_D][NUM_PHYSICAL_LEV][NP][NP]>           q90(q_f, ne);
+  auto dp  = Kokkos::create_mirror_view(st.m_dp3d);      Kokkos::deep_copy(dp,  st.m_dp3d);
+  auto vth = Kokkos::create_mirror_view(st.m_vtheta_dp); Kokkos::deep_copy(vth, st.m_vtheta_dp);
+  auto phi = Kokkos::create_mirror_view(st.m_phinh_i);   Kokkos::deep_copy(phi, st.m_phinh_i);
+  auto q   = Kokkos::create_mirror_view(tr.Q);           Kokkos::deep_copy(q,   tr.Q);
+  double d[4] = {0,0,0,0}, m[4] = {0,0,0,0};
+  for (int ie = 0; ie < ne; ++ie)
+    for (int i = 0; i < NP; ++i)
+      for (int j = 0; j < NP; ++j) {
+        for (int k = 0; k < NUM_PHYSICAL_LEV; ++k) {
+          const int il = k / VECTOR_SIZE, iv = k % VECTOR_SIZE;
+          d[0] = std::max(d[0], std::abs(dp (ie,n0,i,j,il)[iv] - dp90 (ie,tf,k,i,j))); m[0] = std::max(m[0], std::abs(dp90 (ie,tf,k,i,j)));
+          d[1] = std::max(d[1], std::abs(vth(ie,n0,i,j,il)[iv] - vth90(ie,tf,k,i,j))); m[1] = std::max(m[1], std::abs(vth90(ie,tf,k,i,j)));
+          d[3] = std::max(d[3], std::abs(q  (ie,0, i,j,il)[iv] - q90  (ie,0, k,i,j))); m[3] = std::max(m[3], std::abs(q90  (ie,0, k,i,j)));
+        }
+        for (int k = 0; k <= NUM_PHYSICAL_LEV; ++k) {
+          const int il = k / VECTOR_SIZE, iv = k % VECTOR_SIZE;
+          d[2] = std::max(d[2], std::abs(phi(ie,n0,i,j,il)[iv] - phi90(ie,tf,k,i,j))); m[2] = std::max(m[2], std::abs(phi90(ie,tf,k,i,j)));
+        }
+      }
+  for (int f = 0; f < 4; ++f) { out[f] = d[f]; out[4+f] = m[f]; }
+  out[8]  = n0;
+  out[9]  = sp.use_moisture ? 1 : 0;
+  out[10] = sp.theta_hydrostatic_mode ? 1 : 0;
 }
 
 } // extern "C"

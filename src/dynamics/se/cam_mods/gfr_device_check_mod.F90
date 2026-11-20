@@ -56,6 +56,11 @@ module gfr_device_check_mod
        real(c_double) :: ft(*), fm(*), fq(*)                        ! host arrays
        integer(c_int), value :: nq
      end subroutine gfr_device_forcing_to_f90_c
+     subroutine gfr_device_compare_inputs_c(dp, vth, phi, q, nt_f, out) bind(c, name='gfr_device_compare_inputs_c')
+       use iso_c_binding, only: c_double, c_int
+       real(c_double) :: dp(*), vth(*), phi(*), q(*), out(11)       ! host arrays
+       integer(c_int), value :: nt_f
+     end subroutine gfr_device_compare_inputs_c
      subroutine gfr_device_dyn_to_phys_c(ps, phis, t, om, uv, q, nelem, npg, nlev, nq) &
           bind(c, name='gfr_device_dyn_to_phys_c')
        use iso_c_binding, only: c_double, c_int
@@ -106,6 +111,7 @@ contains
     dloc(14) = maxval(abs(gq(:,:,1:nqc) - cols%q(:,:,1:nqc))/max(abs(cols%q(:,:,1:nqc)), tiny(1._r8)))
     call mpi_allreduce(dloc, dglob, size(dloc), mpi_real8, mpi_max, mpicom, ierr)
     call t_hypotheses(cols)
+    if (ncall < 3) call e1b_inputs()
     ncall = ncall + 1
     if (masterproc) then
        write(iulog,'(a,i4,a)') 'gfr_device_check call ', ncall, ' (device C++ remap vs Fortran remap; max abs / max rel diff):'
@@ -230,6 +236,28 @@ contains
             ' q ', cols%q(ib,kb,1), ' cldliq ', cols%q(ib,kb,min(2,cols%ncnst)), ' rainqm ', cols%q(ib,kb,min(3,cols%ncnst))
     end if
   end subroutine t_hypotheses
+
+  subroutine e1b_inputs()
+    ! E1b: compare the remap's inputs (Hommexx state at its n0 vs the Fortran
+    ! state at the Fortran n0) and the settings that shape the temperature.
+    use element_state,  only: elem_state_dp3d, elem_state_vtheta_dp, elem_state_phinh_i, elem_state_Q
+    use dyn_grid_impl,  only: TimeLevel
+    use control_mod,    only: theta_hydrostatic_mode, use_moisture
+    use spmd_utils,     only: masterproc, mpicom, mpi_max, mpi_real8
+    use cam_logfile,    only: iulog
+    real(r8) :: o(11), og(11)
+    integer  :: ierr
+    call gfr_device_compare_inputs_c(elem_state_dp3d, elem_state_vtheta_dp, elem_state_phinh_i, &
+         elem_state_Q, TimeLevel%n0, o)
+    call mpi_allreduce(o, og, 11, mpi_real8, mpi_max, mpicom, ierr)
+    if (masterproc) then
+       write(iulog,'(a,4es10.2)') '  E1b inputs max|C++ - Fortran|: dp3d, vtheta_dp, phinh_i, Q =', og(1:4)
+       write(iulog,'(a,4es10.2)') '  E1b inputs max|Fortran| (scale): dp3d, vtheta_dp, phinh_i, Q =', og(5:8)
+       write(iulog,'(a,i3,a,i3,a,l2,a,l2,a,l2,a,l2)') '  E1b n0 C++ (0-based) ', nint(og(9)), &
+            ', Fortran ', TimeLevel%n0, ';  use_moisture C++', og(10) > 0.5_r8, ' F', use_moisture, &
+            ';  theta_hydrostatic_mode C++', og(11) > 0.5_r8, ' F', theta_hydrostatic_mode
+    end if
+  end subroutine e1b_inputs
 
   subroutine device_dyn_to_phys(ncol)
     ! The remap on the device (C++ GllFvRemap) into this module's device arrays,
