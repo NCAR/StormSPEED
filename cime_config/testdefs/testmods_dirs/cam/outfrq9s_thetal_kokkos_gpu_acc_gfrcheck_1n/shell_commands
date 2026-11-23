@@ -1,0 +1,8 @@
+# One GPU node instead of 16: 24 ranks share the node's 4 A100s (6 per GPU),
+# as CAM's own GPU tests do (outfrq9s_gpu_ne3).  Small requests schedule much
+# faster.  Only layout settings here (later xmlchanges win; no -cppdefs).
+./xmlchange NTASKS=24
+./xmlchange NTHRDS=1
+./xmlchange ROOTPE=0
+./xmlchange NGPUS_PER_NODE=4
+./xmlchange OVERSUBSCRIBE_GPU=TRUE

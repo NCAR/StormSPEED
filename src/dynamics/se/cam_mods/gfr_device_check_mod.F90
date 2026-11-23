@@ -230,12 +230,54 @@ contains
     if (masterproc) then
        write(iulog,'(a,3es10.2)') '  E1 max|Tdev-Tf|, max|Tdev-Tf*(1+zvir*q)|, max|Tdev*(1+zvir*q)-Tf|:', dg
     end if
+    call e1c_spread(cols)
     if (worst >= 0.99_r8*dg(1) .and. dg(1) > 0._r8) then
+       write(iulog,'(a,i6,a,i4,a,i4,a,i4,a,i4)') '  E1c worst point: task ', iam, ' col ', ib, ' lev ', kb, &
+            ' local element ', map_ie(ib), ' fv cell ', map_col(ib)
        write(iulog,'(a,i6,a,i4,a,i4,a,f9.4,a,f9.4,a,es10.3,a,es10.3,a,es10.3)') '  E1 worst (task ', iam, &
             ') col ', ib, ' lev ', kb, ': Tdev ', g2(ib,kb,1), ' Tf ', cols%t(ib,kb), &
             ' q ', cols%q(ib,kb,1), ' cldliq ', cols%q(ib,kb,min(2,cols%ncnst)), ' rainqm ', cols%q(ib,kb,min(3,cols%ncnst))
     end if
   end subroutine t_hypotheses
+
+  subroutine e1c_spread(cols)
+    ! E1c: how widespread is the T difference, and how does it scale with q?
+    ! Counts of points by relative difference, RMS relative difference, the
+    ! range of (Tdev/Tf - 1)/q where q > 1e-3, and the max relative difference
+    ! at a few levels.
+    use spmd_utils,  only: masterproc, mpicom, mpi_max, mpi_sum, mpi_real8
+    use cam_logfile, only: iulog
+    type(phys_cols_t), intent(in) :: cols
+    real(r8) :: cnt(5), cntg(5), mx(6), mxg(6), r, rel
+    integer  :: i, k, ierr, kl(4), j
+    cnt = 0._r8; mx = -huge(1._r8)
+    kl = (/ 1, max(1,cols%nlev/2), max(1,cols%nlev-1), cols%nlev /)
+    do k = 1, cols%nlev
+       do i = 1, cols%ncol
+          rel = abs(g2(i,k,1)/cols%t(i,k) - 1._r8)
+          cnt(1) = cnt(1) + 1._r8
+          if (rel > 1.e-10_r8) cnt(2) = cnt(2) + 1._r8
+          if (rel > 1.e-6_r8)  cnt(3) = cnt(3) + 1._r8
+          if (rel > 1.e-3_r8)  cnt(4) = cnt(4) + 1._r8
+          cnt(5) = cnt(5) + rel*rel
+          if (cols%q(i,k,1) > 1.e-3_r8) then
+             r = (g2(i,k,1)/cols%t(i,k) - 1._r8)/cols%q(i,k,1)
+             mx(1) = max(mx(1), r); mx(2) = max(mx(2), -r)
+          end if
+          do j = 1, 4
+             if (k == kl(j)) mx(2+j) = max(mx(2+j), rel)
+          end do
+       end do
+    end do
+    call mpi_allreduce(cnt, cntg, 5, mpi_real8, mpi_sum, mpicom, ierr)
+    call mpi_allreduce(mx, mxg, 6, mpi_real8, mpi_max, mpicom, ierr)
+    if (masterproc) then
+       write(iulog,'(a,f12.0,a,3f12.0,a,es10.2)') '  E1c points ', cntg(1), ' with |Tdev/Tf-1| > 1e-10, 1e-6, 1e-3:', &
+            cntg(2:4), '  RMS rel ', sqrt(cntg(5)/max(cntg(1),1._r8))
+       write(iulog,'(a,2es11.3)') '  E1c (Tdev/Tf-1)/q where q>1e-3: min, max =', -mxg(2), mxg(1)
+       write(iulog,'(a,4i4,a,4es10.2)') '  E1c max rel diff at levels', kl, ':', mxg(3:6)
+    end if
+  end subroutine e1c_spread
 
   subroutine e1b_inputs()
     ! E1b: compare the remap's inputs (Hommexx state at its n0 vs the Fortran
