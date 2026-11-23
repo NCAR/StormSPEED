@@ -28,7 +28,8 @@ module dyn_grid_impl
 
 use shr_kind_mod,           only: r8 => shr_kind_r8, shr_kind_cl
 use spmd_utils,             only: masterproc, iam, mpicom, mstrid=>masterprocid
-use spmd_utils,             only: npes, mpi_integer, mpi_real8, mpi_success, mpi_max
+use spmd_utils,             only: npes
+use mpi,                    only: mpi_integer, mpi_real8, mpi_success, mpi_max
 use constituents,           only: pcnst
 use physconst,              only: pi
 use cam_initfiles,          only: initial_file_get_id

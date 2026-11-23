@@ -39,7 +39,7 @@ use cam_grid_support, only: cam_grid_header_info_t, cam_grid_id, cam_grid_write_
                             max_hcoordname_len, cam_grid_get_dim_names
 use ncdio_atm,        only: infld
 
-use infnan,           only: isnan
+use shr_infnan_mod,   only: isnan => shr_infnan_isnan
 use cam_logfile,      only: iulog
 use cam_abortutils,   only: endrun
 
@@ -80,7 +80,8 @@ CONTAINS
 !=========================================================================================
 
 subroutine init_nelem_tot()
-  use spmd_utils, only: mpicom, MPI_INTEGER, MPI_SUM
+  use spmd_utils, only: mpicom
+  use mpi,        only: MPI_INTEGER, MPI_SUM
 
   integer :: ierr
 

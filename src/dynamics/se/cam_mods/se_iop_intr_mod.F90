@@ -153,7 +153,6 @@ subroutine iop_broadcast()
 !   flags and data to all processors
 !----------------------------------------------------------
 
-  use mpishorthand
 
 !!$#ifdef SPMD
 !!$

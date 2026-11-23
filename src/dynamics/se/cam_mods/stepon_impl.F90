@@ -202,7 +202,6 @@ subroutine stepon_run1( dtime_out, dyn_in, dyn_out )
   use control_mod_cam, only: ftype
   use hycoef,      only: hyam, hybm
   use se_iop_intr_mod, only: iop_setfield, iop_setinitial
-  use mpishorthand
   implicit none
 !
 ! !OUTPUT PARAMETERS:

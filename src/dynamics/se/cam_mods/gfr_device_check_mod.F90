@@ -87,7 +87,8 @@ contains
 #if defined(SE_GFR_DEVICE)
     use dimensions_mod_cam, only: nelemd, nlev, fv_nphys, qsize
     use phys_grid,          only: get_dyn_col_p
-    use spmd_utils,         only: masterproc, mpicom, mpi_max, mpi_real8
+    use spmd_utils,         only: masterproc, mpicom
+    use mpi,                only: mpi_max, mpi_real8
     use cam_logfile,        only: iulog
 #endif
     type(phys_cols_t), intent(in) :: cols
@@ -181,7 +182,8 @@ contains
 #if defined(SE_GFR_DEVICE)
     use dimensions_mod_cam, only: nelemd, nlev
     use element_state,      only: elem_derived_FT, elem_derived_FM, elem_derived_FQ
-    use spmd_utils,         only: masterproc, mpicom, mpi_max, mpi_real8
+    use spmd_utils,         only: masterproc, mpicom
+    use mpi,                only: mpi_max, mpi_real8
     use cam_logfile,        only: iulog
 #endif
     type(phys_cols_t), intent(in) :: cols
@@ -209,7 +211,8 @@ contains
     ! device T is the virtual temperature of the Fortran T (or the reverse),
     ! and report the worst point (column, level, T both ways, q).
     use physconst,  only: zvir
-    use spmd_utils, only: masterproc, mpicom, mpi_max, mpi_real8, iam
+    use spmd_utils, only: masterproc, mpicom, iam
+    use mpi,        only: mpi_max, mpi_real8
     use cam_logfile, only: iulog
     type(phys_cols_t), intent(in) :: cols
     real(r8) :: d(3), dg(3), worst, w
@@ -245,7 +248,8 @@ contains
     ! Counts of points by relative difference, RMS relative difference, the
     ! range of (Tdev/Tf - 1)/q where q > 1e-3, and the max relative difference
     ! at a few levels.
-    use spmd_utils,  only: masterproc, mpicom, mpi_max, mpi_sum, mpi_real8
+    use spmd_utils,  only: masterproc, mpicom
+    use mpi,         only: mpi_max, mpi_sum, mpi_real8
     use cam_logfile, only: iulog
     type(phys_cols_t), intent(in) :: cols
     real(r8) :: cnt(5), cntg(5), mx(6), mxg(6), r, rel
@@ -285,7 +289,8 @@ contains
     use element_state,  only: elem_state_dp3d, elem_state_vtheta_dp, elem_state_phinh_i, elem_state_Q
     use dyn_grid_impl,  only: TimeLevel
     use control_mod,    only: theta_hydrostatic_mode, use_moisture
-    use spmd_utils,     only: masterproc, mpicom, mpi_max, mpi_real8
+    use spmd_utils,     only: masterproc, mpicom
+    use mpi,            only: mpi_max, mpi_real8
     use cam_logfile,    only: iulog
     real(r8) :: o(11), og(11)
     integer  :: ierr

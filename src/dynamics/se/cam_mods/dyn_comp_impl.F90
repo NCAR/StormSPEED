@@ -95,11 +95,11 @@ CONTAINS
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 subroutine dyn_readnl(NLFileName)
-  use namelist_utils, only: find_group_name
+  use shr_nl_mod,     only: find_group_name => shr_nl_find_group_name
   use namelist_mod_cam, only: homme_set_defaults, homme_postprocess_namelist
-  use units,          only: getunit, freeunit
-  use spmd_utils,       only: masterproc, masterprocid, mpicom, npes, &
-                              mpi_real8, mpi_integer, mpi_character, mpi_logical
+  use shr_file_mod,   only: getunit => shr_file_getUnit, freeunit => shr_file_freeUnit
+  use spmd_utils,       only: masterproc, masterprocid, mpicom, npes
+  use mpi,              only: mpi_real8, mpi_integer, mpi_character, mpi_logical
   use control_mod_cam,  only: laplace_scaling, tom_sponge_start
   use control_mod_cam,  only: hypervis_order, hypervis_subcycle, hypervis_scaling, &
                               hypervis_subcycle_tom, planar_slice, &
@@ -2004,7 +2004,7 @@ end function dyn_field_exists
 
 subroutine read_dyn_field_2d(fieldname, fh, dimname, buffer)
 
-   use infnan, only: isnan
+   use shr_infnan_mod, only: isnan => shr_infnan_isnan
 
    ! Dummy arguments
    character(len=*),  intent(in)    :: fieldname
@@ -2041,7 +2041,7 @@ end subroutine read_dyn_field_2d
 
 subroutine read_dyn_field_3d(fieldname, fh, dimname, buffer)
 
-   use infnan, only: isnan
+   use shr_infnan_mod, only: isnan => shr_infnan_isnan
 
    ! Dummy arguments
    character(len=*),  intent(in)    :: fieldname
