@@ -7,10 +7,11 @@
  *   SE_GFR_DEVICE_RESIDENT_KEEP_PULL     diagnostic: Resident, but keep the pull
  *   SE_GFR_DEVICE_USE_SKIP_PULL          diagnostic: Use, but drop the pull
  *   SE_GFR_DEVICE_CHECK_P0               test: shadow check with HOMME's Fortran p0 = 1000 mb
- *                                        (HOMME fork physical_constants reads the same macro)   */
+ *                                        (HOMME fork physical_constants reads the same macro)
+ *   SE_GFR_DEVICE_CHECK_CONST            test: shadow check with all HOMME Fortran constants = Hommexx's   */
 #ifndef SE_GFR_DEVICE_MODES_H
 #define SE_GFR_DEVICE_MODES_H
-#if defined(SE_GFR_DEVICE_CHECK_P0)
+#if defined(SE_GFR_DEVICE_CHECK_P0) || defined(SE_GFR_DEVICE_CHECK_CONST)
 #  define SE_GFR_DEVICE_CHECK
 #endif
 #if defined(SE_GFR_DEVICE_RESIDENT_KEEP_PULL)

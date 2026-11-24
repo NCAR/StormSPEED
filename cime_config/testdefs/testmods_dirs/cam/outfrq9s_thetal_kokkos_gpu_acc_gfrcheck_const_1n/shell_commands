@@ -1,0 +1,4 @@
+# Test: the one-node shadow check with HOMME's Fortran constants set to Hommexx's
+# (p0 = 100000 Pa, Rgas = 287.04, Cp = 1005, kappa = Rgas/Cp, Rv = 461.5) instead of
+# CAM's.  Needs the HOMME fork commit that reads SE_GFR_DEVICE_CHECK_CONST.
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_CHECK_CONST'
