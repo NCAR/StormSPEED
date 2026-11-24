@@ -1,0 +1,4 @@
+# Bit-for-bit testing, GPU side: Resident on one GPU node (24 ranks), built with
+# HOMMEXX_BFB_TESTING and nvcc --fmad=false (buildlib, from the *_BFB mode macro).
+# Compare its history with ..._gfrres_bfb_cpu (same ranks, CPU build).
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_RESIDENT_BFB'

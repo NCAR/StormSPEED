@@ -1,0 +1,8 @@
+# Bit-for-bit testing, CPU side: the same Resident path with Kokkos on the CPU
+# (the device remap, gather and scatter run on the host), 24 ranks like the GPU
+# test, built with HOMMEXX_BFB_TESTING, HOMMEXX_VECTOR_SIZE=1 and HOMME's C++ by
+# NVHPC's g++ with -ffp-contract=off (buildlib, from the *_BFB mode macro).
+./xmlchange NTASKS=24
+./xmlchange NTHRDS=1
+./xmlchange ROOTPE=0
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_RESIDENT_BFB'

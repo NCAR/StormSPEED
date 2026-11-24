@@ -71,6 +71,17 @@ def extract_from_macros(case, comp_name, extra_vars=()):
     return result
 
 ###############################################################################
+def _bfb_mode(case):
+###############################################################################
+    """True when CAM_CONFIG_OPTS asks for a bit-for-bit testing mode of the SE
+    device coupling (-cppdefs -DSE_GFR_DEVICE_*_BFB): Hommexx's own BFB mode
+    (HOMMEXX_BFB_TESTING), no fused multiply-adds in HOMME's C++ (nvcc
+    --fmad=false on the GPU, g++ -ffp-contract=off on the CPU), and, on the CPU,
+    HOMME's C++ compiled by NVHPC's g++ like the GPU build's host code."""
+    opts = case.get_value("CAM_CONFIG_OPTS") or ""
+    return re.search(r"-DSE_GFR_DEVICE_\w*_BFB\b", opts) is not None
+
+###############################################################################
 def _nvhpc_gpu_host_cxx(case, kokkos_options):
 ###############################################################################
     """GPU build path for NVHPC + Kokkos/CUDA (KOKKOS_GPU_OFFLOAD with COMPILER=nvhpc).
@@ -83,8 +94,10 @@ def _nvhpc_gpu_host_cxx(case, kokkos_options):
     resolve (e.g. __cxa_call_terminate from GCC 14).  Returns that g++, or None
     for every other build (normal builds are unaffected).
     """
-    if case.get_value("COMPILER") != "nvhpc" or "Kokkos_ENABLE_CUDA" not in kokkos_options:
+    if case.get_value("COMPILER") != "nvhpc":
         return None
+    if "Kokkos_ENABLE_CUDA" not in kokkos_options and not _bfb_mode(case):
+        return None   # CPU builds use g++ only in BFB testing mode
     # The nvfortran first in PATH may be a wrapper (e.g. NCAR's ncarcompilers), so
     # look for the real compiler directory: the one with NVHPC's localrc next to it.
     candidates = []
@@ -205,8 +218,14 @@ def _build_kokkos(caseroot):
         # NVHPC + Kokkos/CUDA (GPU tests only): nvcc_wrapper's host compiler
         host_cxx = _nvhpc_gpu_host_cxx(case, kokkos_options)
         if host_cxx:
-            os.environ["NVCC_WRAPPER_DEFAULT_COMPILER"] = host_cxx
-            logger.info("NVHPC GPU build: Kokkos compiled by nvcc_wrapper with host %s", host_cxx)
+            if "Kokkos_ENABLE_CUDA" in kokkos_options:
+                os.environ["NVCC_WRAPPER_DEFAULT_COMPILER"] = host_cxx
+                logger.info("NVHPC GPU build: Kokkos compiled by nvcc_wrapper with host %s", host_cxx)
+            else:
+                cxx = "-DCMAKE_CXX_COMPILER={}".format(host_cxx)
+                logger.info("NVHPC CPU BFB build: Kokkos compiled by %s", host_cxx)
+        if _bfb_mode(case) and "Kokkos_ENABLE_CUDA" in kokkos_options:
+            os.environ["NVCC_APPEND_FLAGS"] = "--fmad=false"
 
         gmake_cmd = case.get_value("GMAKE")
         gmake_j = case.get_value("GMAKE_J")
@@ -389,6 +408,7 @@ def _build_cam(caseroot, libroot, bldroot):
         # -------------------------------------------------------
         cam_target = case.get_value("CAM_TARGET")
         cxx = None
+        bfb_cxxflags = None
         if cam_dycore == "se" and cam_target in ["theta-l", "theta-l_kokkos"]:
             # Get the compiler and kokkos_options from Macros.make again
             macro_vals = extract_from_macros(case, "kokkos", extra_vars=("KOKKOS_OPTIONS",))
@@ -440,9 +460,21 @@ def _build_cam(caseroot, libroot, bldroot):
             # NVHPC + Kokkos/CUDA (GPU tests only): HOMME's C++ through nvcc_wrapper
             # with NVHPC's own g++ as the host compiler
             host_cxx = _nvhpc_gpu_host_cxx(case, kokkos_options)
-            if host_cxx:
+            if host_cxx and "Kokkos_ENABLE_CUDA" in kokkos_options:
                 os.environ["NVCC_WRAPPER_DEFAULT_COMPILER"] = host_cxx
                 logger.info("NVHPC GPU build: HOMME C++ compiled by nvcc_wrapper with host %s", host_cxx)
+            elif host_cxx:
+                cxx = host_cxx
+                bfb_cxxflags = "-O2 -std=c++17 -ffp-contract=off -I{}/include".format(
+                    os.environ.get("CRAY_MPICH_DIR", "/usr"))
+                logger.info("NVHPC CPU BFB build: HOMME C++ compiled by %s", host_cxx)
+            if _bfb_mode(case):
+                cam_cppdefs = (cam_cppdefs or "") + " -DHOMMEXX_BFB_TESTING"
+                if "Kokkos_ENABLE_CUDA" in kokkos_options:
+                    os.environ["NVCC_APPEND_FLAGS"] = "--fmad=false"
+                else:
+                    cam_cppdefs += " -DHOMMEXX_VECTOR_SIZE=1"
+                logger.info("BFB testing build: %s", cam_cppdefs)
 
         # -------------------------------------------------------
         # build the library
@@ -462,6 +494,8 @@ def _build_cam(caseroot, libroot, bldroot):
         
         if cxx:
             cmd += " CXX={}".format(cxx)
+        if bfb_cxxflags:
+            cmd += " CXXFLAGS='{}'".format(bfb_cxxflags)
             
         rc, out, err = run_cmd(cmd)
         logger.info("%s: \n\n output:\n %s \n\n err:\n\n%s\n", cmd, out, err)
