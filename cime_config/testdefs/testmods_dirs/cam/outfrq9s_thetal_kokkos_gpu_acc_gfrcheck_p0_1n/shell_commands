@@ -1,0 +1,5 @@
+# Test: the one-node shadow check with HOMME's Fortran p0 = 1000 mb (as Hommexx uses)
+# instead of CAM's pstd = 101325 Pa.  Needs the HOMME fork commit that reads
+# SE_GFR_DEVICE_CHECK_P0 in physical_constants.F90.  The macro implies
+# SE_GFR_DEVICE_CHECK (gfr_device_modes.h).
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_CHECK_P0'

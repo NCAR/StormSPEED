@@ -5,9 +5,14 @@
  *   SE_GFR_DEVICE_COUPLING               "Use": device remap, HOMME push/pull on
  *   SE_GFR_DEVICE_RESIDENT               "Resident": device remap, push/pull off
  *   SE_GFR_DEVICE_RESIDENT_KEEP_PULL     diagnostic: Resident, but keep the pull
- *   SE_GFR_DEVICE_USE_SKIP_PULL          diagnostic: Use, but drop the pull     */
+ *   SE_GFR_DEVICE_USE_SKIP_PULL          diagnostic: Use, but drop the pull
+ *   SE_GFR_DEVICE_CHECK_P0               test: shadow check with HOMME's Fortran p0 = 1000 mb
+ *                                        (HOMME fork physical_constants reads the same macro)   */
 #ifndef SE_GFR_DEVICE_MODES_H
 #define SE_GFR_DEVICE_MODES_H
+#if defined(SE_GFR_DEVICE_CHECK_P0)
+#  define SE_GFR_DEVICE_CHECK
+#endif
 #if defined(SE_GFR_DEVICE_RESIDENT_KEEP_PULL)
 #  define SE_GFR_DEVICE_RESIDENT
 #  define SE_GFR_KEEP_PULL
