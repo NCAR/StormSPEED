@@ -1,0 +1,4 @@
+# Roundoff hunt, GPU: the one-node shadow check with matched constants
+# (SE_GFR_DEVICE_CHECK_CONST) built in BFB testing mode (HOMMEXX_BFB_TESTING,
+# nvcc --fmad=false).  Needs the HOMME fork commit that reads CHECK_CONST_BFB.
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_CHECK_CONST_BFB'
