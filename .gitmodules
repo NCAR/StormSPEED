@@ -210,7 +210,7 @@ path = src/dynamics/se/homme
 url = https://github.com/jtruesdal/E3SM.git
 fxrequired = AlwaysRequired
 fxsparse = ../.e3sm_sparse_checkout
-	fxtag = stormspeed_homme.01
+	fxtag = stormspeed_homme.02
 fxDONOTUSEurl = https://github.com/jtruesdal/E3SM.git
 
 [submodule "tuv-x"]
