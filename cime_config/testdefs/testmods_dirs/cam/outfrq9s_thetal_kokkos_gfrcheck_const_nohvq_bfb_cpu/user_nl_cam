@@ -1,0 +1,3 @@
+! BFB diagnosis only: no tracer hyperviscosity (changes the science), to tell
+! the tracer-HV/limiter path apart from COMPOSE in CPU-vs-GPU differences.
+se_semi_lagrange_hv_q = 0
