@@ -469,7 +469,12 @@ def _build_cam(caseroot, libroot, bldroot):
                     os.environ.get("CRAY_MPICH_DIR", "/usr"))
                 logger.info("NVHPC CPU BFB build: HOMME C++ compiled by %s", host_cxx)
             if _bfb_mode(case):
-                cam_cppdefs = (cam_cppdefs or "") + " -DHOMMEXX_BFB_TESTING"
+                # HOMMEXX_BFB_TESTING swaps pow for bfb_pow.  On the GPU, C++ bfb_pow is a
+                # series; the Fortran side must use the same series
+                # (HOMMEXX_ENABLE_GPU_F90), and a CPU build must too
+                # (HOMMEXX_BFB_POW_SERIES, HOMME fork) to match a GPU build.
+                cam_cppdefs = (cam_cppdefs or "") + \
+                    " -DHOMMEXX_BFB_TESTING -DHOMMEXX_ENABLE_GPU_F90 -DHOMMEXX_BFB_POW_SERIES"
                 if "Kokkos_ENABLE_CUDA" in kokkos_options:
                     os.environ["NVCC_APPEND_FLAGS"] = "--fmad=false"
                 else:
