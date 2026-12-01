@@ -464,10 +464,26 @@ def _build_cam(caseroot, libroot, bldroot):
                 os.environ["NVCC_WRAPPER_DEFAULT_COMPILER"] = host_cxx
                 logger.info("NVHPC GPU build: HOMME C++ compiled by nvcc_wrapper with host %s", host_cxx)
             elif host_cxx:
-                cxx = host_cxx
-                bfb_cxxflags = "-O2 -std=c++17 -ffp-contract=off -I{}/include".format(
-                    os.environ.get("CRAY_MPICH_DIR", "/usr"))
-                logger.info("NVHPC CPU BFB build: HOMME C++ compiled by %s", host_cxx)
+                # NVHPC CPU BFB build: HOMME's C++ by g++.  The case's CXXFLAGS are nvc++
+                # flags, and the Makefile adds CPPDEFS (PLEV, NP, ...) to them, so rather
+                # than overriding CXXFLAGS, compile through a wrapper that drops the
+                # nvc++-only flags and adds g++'s.
+                wrapper = os.path.join(case.get_value("EXEROOT"), "gxx_bfb_wrapper")
+                mpich = os.environ.get("CRAY_MPICH_DIR", "/usr")
+                with open(wrapper, "w") as fd:
+                    fd.write("#!/bin/bash\n"
+                             "# g++ for HOMME's C++ in NVHPC CPU BFB builds (written by CAM's buildlib)\n"
+                             "args=()\n"
+                             "for a in \"$@\"; do\n"
+                             "  case \"$a\" in\n"
+                             "    -Mnofma|-Mflushz|-Kieee|-tp=*|-mp|-gopt|-time|-traceback|-Minfo*|-Mvect*) ;;\n"
+                             "    *) args+=(\"$a\") ;;\n"
+                             "  esac\n"
+                             "done\n"
+                             "exec {} -ffp-contract=off -I{}/include \"${{args[@]}}\"\n".format(host_cxx, mpich))
+                os.chmod(wrapper, 0o755)
+                cxx = wrapper
+                logger.info("NVHPC CPU BFB build: HOMME C++ compiled by %s via %s", host_cxx, wrapper)
             if _bfb_mode(case):
                 # HOMMEXX_BFB_TESTING swaps pow for bfb_pow.  On the GPU, C++ bfb_pow is a
                 # series; the Fortran side must use the same series
