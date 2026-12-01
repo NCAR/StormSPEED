@@ -1,7 +1,7 @@
-# Roundoff hunt, CPU: the same shadow check with Kokkos on the CPU (24 ranks),
-# BFB testing mode (HOMMEXX_BFB_TESTING, NVHPC g++ -ffp-contract=off,
-# HOMMEXX_VECTOR_SIZE=1).  Separates GPU effects from C++-vs-Fortran ordering.
+# BFB testing, CPU: the same shadow check with Kokkos on the CPU, 24 ranks like the
+# GPU test, built with HOMME_BFB_TESTING.  Pair: ..._gpu_acc_gfrcheck_const_bfb_1n.
 ./xmlchange NTASKS=24
 ./xmlchange NTHRDS=1
 ./xmlchange ROOTPE=0
-./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_CHECK_CONST_BFB'
+./xmlchange HOMME_BFB_TESTING=TRUE
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_CHECK_CONST'

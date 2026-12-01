@@ -3335,4 +3335,40 @@
     </options>
   </test>
 
+  <test compset="FKESSLER" grid="ne30pg2_ne30pg2_mt232" name="SMS_Ln9" testmods="cam/outfrq9s_thetal_kokkos_gpu_acc_gfrres_bfb_1n" supported="false">
+    <machines>
+      <machine name="derecho" compiler="nvhpc" category="aux_cam_e3sm_gpu_bfb"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:59:00</option>
+      <option name="comment">BFB testing (HOMME_BFB_TESTING), GPU: Resident on one GPU node; pair of ..._gfrres_bfb_cpu, compared by cime_config/bfb_cpu_gpu_compare.py</option>
+    </options>
+  </test>
+  <test compset="FKESSLER" grid="ne30pg2_ne30pg2_mt232" name="SMS_Ln9" testmods="cam/outfrq9s_thetal_kokkos_gfrres_bfb_cpu" supported="false">
+    <machines>
+      <machine name="derecho" compiler="nvhpc" category="aux_cam_e3sm_gpu_bfb"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:59:00</option>
+      <option name="comment">BFB testing, CPU: Resident with Kokkos on the CPU (24 ranks); pair of ..._gpu_acc_gfrres_bfb_1n</option>
+    </options>
+  </test>
+  <test compset="FKESSLER" grid="ne30pg2_ne30pg2_mt232" name="SMS_Ln9" testmods="cam/outfrq9s_thetal_kokkos_gpu_acc_gfrcheck_const_bfb_1n" supported="false">
+    <machines>
+      <machine name="derecho" compiler="nvhpc" category="aux_cam_e3sm_gpu_bfb"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:59:00</option>
+      <option name="comment">BFB testing, GPU: shadow check with matched constants; pair of ..._gfrcheck_const_bfb_cpu</option>
+    </options>
+  </test>
+  <test compset="FKESSLER" grid="ne30pg2_ne30pg2_mt232" name="SMS_Ln9" testmods="cam/outfrq9s_thetal_kokkos_gfrcheck_const_bfb_cpu" supported="false">
+    <machines>
+      <machine name="derecho" compiler="nvhpc" category="aux_cam_e3sm_gpu_bfb"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:59:00</option>
+      <option name="comment">BFB testing, CPU: shadow check with matched constants; pair of ..._gpu_acc_gfrcheck_const_bfb_1n</option>
+    </options>
+  </test>
 </testlist>

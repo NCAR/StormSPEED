@@ -133,6 +133,20 @@
     <desc>SE cmake target (only used with DYCORE == 'se')</desc>
   </entry>
 
+  <entry id="HOMME_BFB_TESTING">
+    <type>logical</type>
+    <valid_values>TRUE,FALSE</valid_values>
+    <default_value>FALSE</default_value>
+    <group>build_component_cam</group>
+    <file>env_build.xml</file>
+    <desc>Build the theta-l_kokkos dycore for bit-for-bit CPU-vs-GPU (and C++-vs-Fortran)
+      testing: HOMMEXX_BFB_TESTING with the series bfb_pow on both the Fortran and
+      C++ sides and on CPU builds (HOMMEXX_ENABLE_GPU_F90, HOMMEXX_BFB_POW_SERIES), no
+      fused multiply-adds in HOMME's C++ (nvcc --fmad=false on the GPU; NVHPC builds
+      compile HOMME's C++ with NVHPC's own g++ and -ffp-contract=off on the CPU), and
+      HOMMEXX_VECTOR_SIZE=1.  Testing only: bfb_pow is an approximation.</desc>
+  </entry>
+
   <entry id="CAM_CONFIG_OPTS">
     <type>char</type>
     <valid_values></valid_values>

@@ -23,6 +23,9 @@ from CIME.utils import import_from_file, run_bld_cmd_ensure_logging
 from CIME.buildlib import parse_input
 from CIME.build import get_standard_makefile_args
 
+# This directory (cime_config), for files buildlib uses (e.g. gxx_bfb_wrapper.sh)
+_CIMEROOT_CAM = os.path.dirname(os.path.abspath(__file__))
+
 logger = logging.getLogger(__name__)
 
 ###############################################################################
@@ -73,13 +76,8 @@ def extract_from_macros(case, comp_name, extra_vars=()):
 ###############################################################################
 def _bfb_mode(case):
 ###############################################################################
-    """True when CAM_CONFIG_OPTS asks for a bit-for-bit testing mode of the SE
-    device coupling (-cppdefs -DSE_GFR_DEVICE_*_BFB): Hommexx's own BFB mode
-    (HOMMEXX_BFB_TESTING), no fused multiply-adds in HOMME's C++ (nvcc
-    --fmad=false on the GPU, g++ -ffp-contract=off on the CPU), and, on the CPU,
-    HOMME's C++ compiled by NVHPC's g++ like the GPU build's host code."""
-    opts = case.get_value("CAM_CONFIG_OPTS") or ""
-    return re.search(r"-DSE_GFR_DEVICE_\w*_BFB\b", opts) is not None
+    """True when the case is built for bit-for-bit testing (HOMME_BFB_TESTING)."""
+    return bool(case.get_value("HOMME_BFB_TESTING"))
 
 ###############################################################################
 def _nvhpc_gpu_host_cxx(case, kokkos_options):
@@ -468,19 +466,14 @@ def _build_cam(caseroot, libroot, bldroot):
                 # flags, and the Makefile adds CPPDEFS (PLEV, NP, ...) to them, so rather
                 # than overriding CXXFLAGS, compile through a wrapper that drops the
                 # nvc++-only flags and adds g++'s.
+                # gxx_bfb_wrapper.sh drops the case's nvc++-only C++ flags and adds g++'s;
+                # CXXFLAGS itself is kept, since the Makefile appends CPPDEFS to it.
                 wrapper = os.path.join(case.get_value("EXEROOT"), "gxx_bfb_wrapper")
-                mpich = os.environ.get("CRAY_MPICH_DIR", "/usr")
+                with open(os.path.join(_CIMEROOT_CAM, "gxx_bfb_wrapper.sh")) as fd:
+                    text = fd.read()
                 with open(wrapper, "w") as fd:
-                    fd.write("#!/bin/bash\n"
-                             "# g++ for HOMME's C++ in NVHPC CPU BFB builds (written by CAM's buildlib)\n"
-                             "args=()\n"
-                             "for a in \"$@\"; do\n"
-                             "  case \"$a\" in\n"
-                             "    -Mnofma|-Mflushz|-Kieee|-tp=*|-mp|-gopt|-time|-traceback|-Minfo*|-Mvect*) ;;\n"
-                             "    *) args+=(\"$a\") ;;\n"
-                             "  esac\n"
-                             "done\n"
-                             "exec {} -ffp-contract=off -I{}/include \"${{args[@]}}\"\n".format(host_cxx, mpich))
+                    fd.write(text.replace("@GXX@", host_cxx).replace(
+                        "@MPICH@", os.environ.get("CRAY_MPICH_DIR", "/usr")))
                 os.chmod(wrapper, 0o755)
                 cxx = wrapper
                 logger.info("NVHPC CPU BFB build: HOMME C++ compiled by %s via %s", host_cxx, wrapper)
