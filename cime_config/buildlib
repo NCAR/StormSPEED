@@ -300,6 +300,25 @@ def _build_fms(caseroot, libroot, bldroot):
                     shutil.copy(install_libfms, libroot)
 
 ###############################################################################
+def _homme_bfb_f90_sources(case, srcroot, bldroot):
+###############################################################################
+    """Fortran theta-l in BFB testing mode needs HOMME's bfb_mod (bfb_pow), which
+    lives with Hommexx's C++ utilities and calls C functions in BfbUtils.cpp.  CAM's
+    configure lists that directory only for theta-l_kokkos, and the rest of it needs
+    all of Hommexx, so copy just these two files into a build-area directory and
+    return it (to be added to Filepath)."""
+    util = os.path.join(srcroot, "src", "dynamics", "se", "homme", "components",
+                        "homme", "src", "share", "cxx", "utilities")
+    bfbdir = os.path.join(bldroot, "homme_bfb_f90")
+    if not os.path.isdir(bfbdir):
+        os.makedirs(bfbdir)
+    for name in ("bfb_mod.F90", "BfbUtils.cpp"):
+        src, dst = os.path.join(util, name), os.path.join(bfbdir, name)
+        if not os.path.isfile(dst) or not filecmp.cmp(src, dst, shallow=False):
+            shutil.copy(src, dst)
+    return bfbdir
+
+###############################################################################
 def _build_cam(caseroot, libroot, bldroot):
 ###############################################################################
 
@@ -384,6 +403,9 @@ def _build_cam(caseroot, libroot, bldroot):
         filesrc = os.path.join(caseroot, "Buildconf", "camconf", "Filepath")
         filedst = os.path.join(bldroot, "Filepath_tmp")
         shutil.copy(filesrc, filedst)
+        if _bfb_mode(case) and case.get_value("CAM_TARGET") == "theta-l":
+            with open(filedst, "a") as fd:
+                fd.write(_homme_bfb_f90_sources(case, srcroot, bldroot) + "\n")
 
         filedst = os.path.join(bldroot, "Filepath")
         filedst_tmp = os.path.join(bldroot, "Filepath_tmp")
@@ -484,6 +506,10 @@ def _build_cam(caseroot, libroot, bldroot):
                 # (HOMMEXX_BFB_POW_SERIES, HOMME fork) to match a GPU build.
                 cam_cppdefs = (cam_cppdefs or "") + \
                     " -DHOMMEXX_BFB_TESTING -DHOMMEXX_ENABLE_GPU_F90 -DHOMMEXX_BFB_POW_SERIES"
+                if cam_target == "theta-l":
+                    hcxx = os.path.join(srcroot, "src", "dynamics", "se", "homme",
+                                        "components", "homme", "src", "share", "cxx")
+                    cam_cppdefs += " -I{} -I{}".format(hcxx, os.path.join(hcxx, "utilities"))
                 if "Kokkos_ENABLE_CUDA" in kokkos_options:
                     os.environ["NVCC_APPEND_FLAGS"] = "--fmad=false"
                 else:
