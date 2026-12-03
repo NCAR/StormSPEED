@@ -12,6 +12,51 @@ Newest entries are at the top.  CAM's own history is in doc/ChangeLog.
 
 ===============================================================
 
+Tag name: cam6_4_219_ss.08
+Originator(s): jtruesdal
+Date: Dec 3, 2026
+One-line Summary: HOMME fork tag stormspeed_homme.02 (nvfortran sort_mod fix)
+Github PR URL: https://github.com/NCAR/StormSPEED/pull/118
+
+Purpose of changes (include the issue number and title text for each relevant GitHub issue):
+- src/dynamics/senh/dycore: jtruesdal/E3SM stormspeed_homme.01 -> stormspeed_homme.02 (0aab3626db -> 3d21502507).
+  One line in sort_mod.F90: cmp_ints gets bind(c, name='homme_cmp_ints') instead of bind(c, name=''), which
+  nvfortran rejects as an interface mismatch with the qsort interface's bind(c) dummy (NVFORTRAN-S-1009), so
+  NVHPC builds of SE-NH could not compile HOMME.  The same line came upstream with E3SM-Project/E3SM#9154
+  (merged 2026-11-30); E3SM will fix it there as well.
+
+Describe any changes made to build system: N/A
+Describe any changes made to the namelist: N/A
+List any changes to the defaults for the boundary datasets: N/A
+Describe any substantial timing or memory changes: N/A
+Code reviewed by: self (jtruesdal)
+List all files eliminated: N/A
+List all files added and what they do: N/A
+
+List all existing files that have been modified, and describe the changes:
+M       .gitmodules, src/dynamics/senh/dycore (HOMME submodule: fxtag and pointer to stormspeed_homme.02)
+M       doc/ChangeLog_stormspeed
+
+If there were any failures reported from running test_driver.sh on any test
+platform, they are listed below with their justification.
+
+aux_cam: not rerun; no CAM code changes, and HOMME is used only by the SE-NH tests, all in aux_cam_e3sm.
+
+aux_cam_e3sm (gate) vs cam6_4_219_ss.07: every RUN, BASELINE and restart/PE-layout/threading comparison PASS
+  (bit-for-bit): derecho intel 35, gnu 16; izumi gnu 8, nag 1, intel 1.  On izumi the gate job ended before
+  submitting the last two gnu runs (SMS_D ne3pg3 FHISTC_LTso thetal_hy, thetal_kokkos); submitted by hand, PASS.
+aux_cam_e3sm_canary: derecho nvhpc SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.cam-outfrq9s_thetal builds and
+  runs (with stormspeed_homme.01 it did not compile).
+Baselines generated: stormspeed_5c73d93b_e3sm_intel, _gnu (derecho); stormspeed_5c73d93b_e3sm_gnu, _nag,
+  _intel (izumi); renamed to cam6_4_219_ss.08_e3sm_* when tagged.
+
+CAM tag used for the baseline comparison tests if different than previous
+tag: N/A
+
+Summarize any changes to answers: none (bit-for-bit).
+
+===============================================================
+
 Tag name: cam6_4_219_ss.07
 Originator(s): jtruesdal
 Date: Nov 7, 2026
