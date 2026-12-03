@@ -1,0 +1,10 @@
+# BFB diagnosis, third member: Fortran theta-l (the Fortran HOMME dycore) on the CPU,
+# set up like the ..._gfrcheck_const_nohvq_bfb_{1n,cpu} pair: 24 ranks, HOMME_BFB_TESTING,
+# Hommexx's constants in HOMME's Fortran (SE_GFR_DEVICE_CHECK_CONST_BFB is read only by
+# the HOMME fork's physical_constants), no tracer hyperviscosity.  In BFB mode Hommexx
+# (C++) is meant to match this run bit for bit, on the CPU and on the GPU.
+./xmlchange NTASKS=24
+./xmlchange NTHRDS=1
+./xmlchange ROOTPE=0
+./xmlchange HOMME_BFB_TESTING=TRUE
+./xmlchange --append CAM_CONFIG_OPTS=' -cppdefs -DSE_GFR_DEVICE_CHECK_CONST_BFB'
