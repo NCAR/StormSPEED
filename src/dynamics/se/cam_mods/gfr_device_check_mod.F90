@@ -426,13 +426,18 @@ contains
   subroutine bfb_hash_device_remap(ncol)
     use bfb_hash_mod, only: bfb_hash_begin, bfb_hash_field, bfb_hash_end
     integer, intent(in) :: ncol
+    integer :: m
+    character(len=16) :: qn
     call bfb_hash_begin('device_remap')
     call bfb_hash_field('ps',    g1(1:ncol,1),   ncol)
     call bfb_hash_field('t',     g2(1:ncol,:,1), size(g2(1:ncol,:,1)))
     call bfb_hash_field('u',     g2(1:ncol,:,2), size(g2(1:ncol,:,2)))
     call bfb_hash_field('v',     g2(1:ncol,:,3), size(g2(1:ncol,:,3)))
     call bfb_hash_field('omega', g2(1:ncol,:,4), size(g2(1:ncol,:,4)))
-    call bfb_hash_field('q',     gq(1:ncol,:,:), size(gq(1:ncol,:,:)))
+    do m = 1, size(gq, 3)
+       write(qn, '(a,i0)') 'q', m
+       call bfb_hash_field(trim(qn), gq(1:ncol,:,m), size(gq(1:ncol,:,m)))
+    end do
     call bfb_hash_end()
   end subroutine bfb_hash_device_remap
 #endif

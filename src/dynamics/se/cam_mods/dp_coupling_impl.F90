@@ -446,24 +446,34 @@ CONTAINS
   subroutine bfb_hash_cols_state(cols)
     use bfb_hash_mod, only: bfb_hash_begin, bfb_hash_field, bfb_hash_end
     type(phys_cols_t), intent(in) :: cols
+    integer :: m
+    character(len=16) :: qn
     call bfb_hash_begin('d_p_state')
     call bfb_hash_field('ps',    cols%ps,    size(cols%ps))
     call bfb_hash_field('t',     cols%t,     size(cols%t))
     call bfb_hash_field('u',     cols%u,     size(cols%u))
     call bfb_hash_field('v',     cols%v,     size(cols%v))
     call bfb_hash_field('omega', cols%omega, size(cols%omega))
-    call bfb_hash_field('q',     cols%q,     size(cols%q))
+    do m = 1, size(cols%q, 3)
+       write(qn, '(a,i0)') 'q', m
+       call bfb_hash_field(trim(qn), cols%q(:,:,m), size(cols%q(:,:,m)))
+    end do
     call bfb_hash_end()
   end subroutine bfb_hash_cols_state
 
   subroutine bfb_hash_cols_forcing(cols)
     use bfb_hash_mod, only: bfb_hash_begin, bfb_hash_field, bfb_hash_end
     type(phys_cols_t), intent(in) :: cols
+    integer :: m
+    character(len=16) :: qn
     call bfb_hash_begin('p_d_forcing')
     call bfb_hash_field('dtdt',  cols%dtdt,  size(cols%dtdt))
     call bfb_hash_field('dudt',  cols%dudt,  size(cols%dudt))
     call bfb_hash_field('dvdt',  cols%dvdt,  size(cols%dvdt))
-    call bfb_hash_field('q_out', cols%q_out, size(cols%q_out))
+    do m = 1, size(cols%q_out, 3)
+       write(qn, '(a,i0)') 'q_out', m
+       call bfb_hash_field(trim(qn), cols%q_out(:,:,m), size(cols%q_out(:,:,m)))
+    end do
     call bfb_hash_end()
   end subroutine bfb_hash_cols_forcing
 #endif

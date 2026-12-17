@@ -18,7 +18,7 @@ module bfb_hash_mod
   private
   public :: bfb_hash_begin, bfb_hash_field, bfb_hash_end
 
-  integer, parameter :: maxf = 16
+  integer, parameter :: maxf = 64
   integer            :: nf = 0
   character(len=16)  :: fname(maxf)
   integer(i8)        :: hloc(maxf)
@@ -60,7 +60,7 @@ contains
     use cam_logfile, only: iulog
     integer(i8) :: hglob(maxf)
     integer     :: ierr, l, i
-    character(len=1024) :: line
+    character(len=4096) :: line
     hglob = 0_i8
     if (nf > 0) call mpi_allreduce(hloc, hglob, nf, mpi_integer8, mpi_bxor, mpicom, ierr)
     do l = 1, maxlab
