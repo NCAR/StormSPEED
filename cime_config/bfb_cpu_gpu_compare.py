@@ -6,13 +6,17 @@ same name except "_gpu_acc" removed and "_bfb_1n" -> "_bfb_cpu", e.g.
   SMS_Ln9...derecho_nvhpc.cam-outfrq9s_thetal_kokkos_gpu_acc_gfrres_bfb_1n.<id>
   SMS_Ln9...derecho_nvhpc.cam-outfrq9s_thetal_kokkos_gfrres_bfb_cpu.<id>
 Every CAM history file of the GPU run is compared with the same-named file of the
-CPU run with cprnc; the pair passes only if all are IDENTICAL.  The verdict is
+CPU run with cprnc, and the BFBHASH lines of the two atm logs (exact fingerprints of
+the state, the tendencies and, in shadow-check runs, the device remap output, at
+every coupling step) are compared in order; the pair passes only if all history
+files are IDENTICAL and all hashes match.  The first differing hash line names the
+step and the fields where the runs first part.  The verdict is
 appended to the GPU test's TestStatus as "<PASS|FAIL> <test> COMPARE_cpu_gpu"
 and printed.  Reads the runs; builds and submits nothing.
 
 Usage: bfb_cpu_gpu_compare.py --test-root /glade/derecho/scratch/$USER --test-id bfb1
 """
-import argparse, glob, os, re, subprocess, sys
+import argparse, glob, gzip, os, re, subprocess, sys
 
 
 def case_dirs(root, test_id):
@@ -38,6 +42,30 @@ def histories(case_dir):
     casename = os.path.basename(case_dir)
     # key by the part after the case name (".cam.h0i.0001-01-01-16200.nc")
     return {os.path.basename(f)[len(casename):]: f for f in files}
+
+
+def bfb_hashes(case_dir):
+    """BFBHASH lines (HOMME_BFB_TESTING builds) from the run's atm log, in order."""
+    lines = []
+    for f in sorted(glob.glob(os.path.join(case_dir, "run", "atm.log.*"))):
+        opener = gzip.open if f.endswith(".gz") else open
+        with opener(f, "rt") as fd:
+            lines += [l.split(None, 1)[1].strip() for l in fd if l.startswith("BFBHASH ")]
+    return lines
+
+
+def first_hash_mismatch(hg, hc):
+    """(n_compared, description of the first differing line or None)."""
+    n = min(len(hg), len(hc))
+    for a, b in zip(hg, hc):
+        if a != b:
+            fa = dict(t.split("=") for t in a.split()[2:])
+            fb = dict(t.split("=") for t in b.split()[2:])
+            diff = [k for k in fa if fa.get(k) != fb.get(k)]
+            return n, "{} call {}: {}".format(a.split()[0], a.split()[1], ",".join(diff) or "layout")
+    if len(hg) != len(hc):
+        return n, "different number of BFBHASH lines ({} vs {})".format(len(hg), len(hc))
+    return n, None
 
 
 def main():
@@ -71,6 +99,14 @@ def main():
                 verdict = "FAIL"
         for key in sorted(set(hg) ^ set(hc)):
             notes.append("{} only in one run".format(key.lstrip(".")))
+        bg, bc = bfb_hashes(gpu), bfb_hashes(cpu)
+        if bg or bc:
+            n, first = first_hash_mismatch(bg, bc)
+            if first:
+                verdict = "FAIL"
+                notes.append("hashes: first difference at " + first)
+            else:
+                notes.append("hashes: {} BFBHASH lines identical".format(n))
         line = "{} {} COMPARE_cpu_gpu".format(verdict, name)
         print(line + "   (" + "; ".join(notes) + ")")
         with open(os.path.join(gpu, "TestStatus"), "a") as fd:

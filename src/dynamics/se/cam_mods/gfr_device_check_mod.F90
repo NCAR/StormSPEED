@@ -98,6 +98,10 @@ contains
 
     ncol = cols%ncol
     call device_dyn_to_phys(ncol)
+#ifdef HOMMEXX_BFB_TESTING
+    ! BFB testing: exact fingerprints of the device (C++) remap's output
+    call bfb_hash_device_remap(ncol)
+#endif
 
     ! 3. Compare with the Fortran remap (already in cols): max |diff| and max relative diff
     dloc = 0._r8
@@ -416,6 +420,21 @@ contains
     call gfr_device_phys_to_dyn_c(t, uv, q, nelem, npg_, nlev, nq_)
     !$acc end host_data
   end subroutine run_remap_return
+#endif
+
+#if defined(SE_GFR_DEVICE) && defined(HOMMEXX_BFB_TESTING)
+  subroutine bfb_hash_device_remap(ncol)
+    use bfb_hash_mod, only: bfb_hash_begin, bfb_hash_field, bfb_hash_end
+    integer, intent(in) :: ncol
+    call bfb_hash_begin('device_remap')
+    call bfb_hash_field('ps',    g1(1:ncol,1),   ncol)
+    call bfb_hash_field('t',     g2(1:ncol,:,1), size(g2(1:ncol,:,1)))
+    call bfb_hash_field('u',     g2(1:ncol,:,2), size(g2(1:ncol,:,2)))
+    call bfb_hash_field('v',     g2(1:ncol,:,3), size(g2(1:ncol,:,3)))
+    call bfb_hash_field('omega', g2(1:ncol,:,4), size(g2(1:ncol,:,4)))
+    call bfb_hash_field('q',     gq(1:ncol,:,:), size(gq(1:ncol,:,:)))
+    call bfb_hash_end()
+  end subroutine bfb_hash_device_remap
 #endif
 
 end module gfr_device_check_mod

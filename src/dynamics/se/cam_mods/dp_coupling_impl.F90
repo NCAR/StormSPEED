@@ -221,6 +221,10 @@ CONTAINS
     ! Fortran remap that filled cols (no effect on answers)
     if (par%dynproc .and. fv_nphys > 0) call gfr_device_check(cols)
 #endif
+#ifdef HOMMEXX_BFB_TESTING
+    ! BFB testing: exact fingerprints of the state handed to physics
+    call bfb_hash_cols_state(cols)
+#endif
   end subroutine d_p_coupling
   !=================================================================================================
   !=================================================================================================
@@ -428,8 +432,40 @@ CONTAINS
     ! Device remap shadow check, return path (no effect on answers)
     if (par%dynproc .and. fv_nphys > 0) call gfr_device_check_return(cols)
 #endif
+#ifdef HOMMEXX_BFB_TESTING
+    ! BFB testing: exact fingerprints of the physics tendencies handed back
+    call bfb_hash_cols_forcing(cols)
+#endif
   end subroutine p_d_coupling
   !=================================================================================================
   !=================================================================================================
+
+!=========================================================================================
+
+#ifdef HOMMEXX_BFB_TESTING
+  subroutine bfb_hash_cols_state(cols)
+    use bfb_hash_mod, only: bfb_hash_begin, bfb_hash_field, bfb_hash_end
+    type(phys_cols_t), intent(in) :: cols
+    call bfb_hash_begin('d_p_state')
+    call bfb_hash_field('ps',    cols%ps,    size(cols%ps))
+    call bfb_hash_field('t',     cols%t,     size(cols%t))
+    call bfb_hash_field('u',     cols%u,     size(cols%u))
+    call bfb_hash_field('v',     cols%v,     size(cols%v))
+    call bfb_hash_field('omega', cols%omega, size(cols%omega))
+    call bfb_hash_field('q',     cols%q,     size(cols%q))
+    call bfb_hash_end()
+  end subroutine bfb_hash_cols_state
+
+  subroutine bfb_hash_cols_forcing(cols)
+    use bfb_hash_mod, only: bfb_hash_begin, bfb_hash_field, bfb_hash_end
+    type(phys_cols_t), intent(in) :: cols
+    call bfb_hash_begin('p_d_forcing')
+    call bfb_hash_field('dtdt',  cols%dtdt,  size(cols%dtdt))
+    call bfb_hash_field('dudt',  cols%dudt,  size(cols%dudt))
+    call bfb_hash_field('dvdt',  cols%dvdt,  size(cols%dvdt))
+    call bfb_hash_field('q_out', cols%q_out, size(cols%q_out))
+    call bfb_hash_end()
+  end subroutine bfb_hash_cols_forcing
+#endif
 
 end module dp_coupling_impl
