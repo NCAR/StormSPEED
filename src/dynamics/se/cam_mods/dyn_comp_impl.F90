@@ -715,6 +715,9 @@ subroutine dyn_init(dyn_in, dyn_out)
   
    vc_dycore = vc_moist_pressure
    if (masterproc) then
+#ifdef HOMMEXX_BFB_TESTING
+     call bfb_fp_env_like_gpu()
+#endif
      call string_vc(vc_dycore,vc_str)
      write(iulog,*) sub//': vertical coordinate dycore   : ',trim(vc_str)
    end if
@@ -2122,5 +2125,27 @@ subroutine set_cam_device_coupling()
         ', skip state pull = ', cam_skip_state_pull
 #endif
 end subroutine set_cam_device_coupling
+
+!=========================================================================================
+
+#ifdef HOMMEXX_BFB_TESTING
+subroutine bfb_fp_env_like_gpu()
+   ! BFB testing: CPU floating-point environment like the GPU's (keep subnormals);
+   ! see bfb_fp_env.c.  Reports the change once.
+   use iso_c_binding,  only: c_int
+   use spmd_utils,     only: masterproc
+   use cam_logfile,    only: iulog
+   interface
+      function homme_bfb_fp_env_like_gpu() bind(c, name='homme_bfb_fp_env_like_gpu') result(old)
+         import :: c_int
+         integer(c_int) :: old
+      end function homme_bfb_fp_env_like_gpu
+   end interface
+   integer(c_int) :: old
+   old = homme_bfb_fp_env_like_gpu()
+   if (masterproc) write(iulog,'(a,z8.8,a)') 'BFB testing: MXCSR was 0x', old, &
+        '; flush-to-zero and denormals-are-zero now off (as on the GPU)'
+end subroutine bfb_fp_env_like_gpu
+#endif
 
 end module dyn_comp_impl
