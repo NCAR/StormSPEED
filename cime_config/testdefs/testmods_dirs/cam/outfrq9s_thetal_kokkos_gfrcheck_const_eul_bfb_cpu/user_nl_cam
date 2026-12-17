@@ -1,0 +1,3 @@
+! BFB diagnosis only: HOMME Eulerian tracer advection (no COMPOSE), to tell COMPOSE
+! apart from Hommexx tracer code in CPU-vs-GPU differences.
+se_transport_alg = 0
