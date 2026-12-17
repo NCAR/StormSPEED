@@ -498,7 +498,7 @@ CONTAINS
 !
 ! Evaluate derived quantities
 !
-!$omp parallel do private (lchnk, ncol, k, i, zvirv, pbuf_chnk, errflg, errmsg)
+!$omp parallel do private (lchnk, ncol, k, i, m, m_cnst, factor_array, zvirv, pbuf_chnk, errflg, errmsg)
     do lchnk = begchunk,endchunk
        ncol = get_ncols_p(lchnk)
        do k=1,nlev
