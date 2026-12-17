@@ -9,7 +9,9 @@ module bfb_hash_mod
   ! ranks' hashes are combined with a bitwise xor (MPI_BXOR), which does not depend
   ! on reduction order.  Two runs with the same decomposition print the same
   ! hash for a field exactly when every value of it is bitwise identical (up to a
-  ! negligible chance of collision).  Lines in the atm log:
+  ! negligible chance of collision), except that -0.0 and +0.0 count as the same
+  ! value: they are equal in every comparison, and CPU and GPU code can produce
+  ! zeros of different sign.  Lines in the atm log:
   !   BFBHASH <label> <call> <field>=<16 hex digits> ...
   ! cime_config/bfb_cpu_gpu_compare.py compares them between the runs of a pair.
   !-----------------------------------------------------------------------------
@@ -43,10 +45,16 @@ contains
     real(r8),         intent(in) :: a(n)
     integer(i8) :: h
     integer     :: i
+    integer(i8) :: bits
+    integer(i8), parameter :: negzero = ibset(0_i8, 63)   ! bit pattern of -0.0
     if (nf >= maxf) return
     h = 1469598103934665603_i8
     do i = 1, n
-       h = ieor(ishftc(h, 7), transfer(a(i), 0_i8))
+       ! -0.0 and +0.0 are equal values (and equal for cprnc); hash them alike.
+       ! Done on the bit pattern, which no optimizer can treat as a no-op.
+       bits = transfer(a(i), 0_i8)
+       if (bits == negzero) bits = 0_i8
+       h = ieor(ishftc(h, 7), bits)
     end do
     nf = nf + 1
     fname(nf) = name
