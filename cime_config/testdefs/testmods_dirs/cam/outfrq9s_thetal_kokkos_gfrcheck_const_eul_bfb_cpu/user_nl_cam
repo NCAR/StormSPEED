@@ -3,3 +3,6 @@
 se_transport_alg = 0
 ! HOMME: limiter options 8 and 9 with Eulerian transport require hypervis_subcycle_q = 1.
 se_hypervis_subcycle_q = 1
+! HOMME: only SL transport allows a remap step shorter than the tracer step;
+! tracer step = remap step = 2 x se_tstep.
+se_dt_tracer_factor = 2
