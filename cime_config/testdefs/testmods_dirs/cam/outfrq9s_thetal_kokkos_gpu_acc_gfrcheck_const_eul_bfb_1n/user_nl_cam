@@ -1,3 +1,5 @@
 ! BFB diagnosis only: HOMME Eulerian tracer advection (no COMPOSE), to tell COMPOSE
 ! apart from Hommexx tracer code in CPU-vs-GPU differences.
 se_transport_alg = 0
+! HOMME: limiter options 8 and 9 with Eulerian transport require hypervis_subcycle_q = 1.
+se_hypervis_subcycle_q = 1
