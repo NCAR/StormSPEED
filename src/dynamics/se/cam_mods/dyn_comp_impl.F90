@@ -2139,9 +2139,11 @@ end subroutine set_cam_device_coupling
 #ifdef HOMMEXX_BFB_TESTING
 subroutine bfb_fp_env_like_gpu()
    ! BFB testing: CPU floating-point environment like the GPU's (keep subnormals);
-   ! see bfb_fp_env.c.  Reports the change once.
+   ! see bfb_fp_env.c.  Called on every rank; reports, from the master rank, the
+   ! master's previous MXCSR and on how many ranks FTZ/DAZ had been set.
    use iso_c_binding,  only: c_int
-   use spmd_utils,     only: masterproc
+   use spmd_utils,     only: masterproc, mpicom, npes
+   use mpi,            only: mpi_integer, mpi_sum
    use cam_logfile,    only: iulog
    interface
       function homme_bfb_fp_env_like_gpu() bind(c, name='homme_bfb_fp_env_like_gpu') result(old)
@@ -2149,16 +2151,29 @@ subroutine bfb_fp_env_like_gpu()
          integer(c_int) :: old
       end function homme_bfb_fp_env_like_gpu
    end interface
-   integer(c_int) :: old
+   integer(c_int) :: old, now
+   integer        :: nset, nset_all, nleft, nleft_all, ierr
    old = homme_bfb_fp_env_like_gpu()
-   if (masterproc) write(iulog,'(a,z8.8,a)') 'BFB testing: MXCSR was 0x', old, &
-        '; flush-to-zero and denormals-are-zero now off (as on the GPU)'
+   now = homme_bfb_fp_env_like_gpu()          ! read back: should now be clear
+   nset  = merge(1, 0, iand(old, int(z'8040', c_int)) /= 0)
+   nleft = merge(1, 0, iand(now, int(z'8040', c_int)) /= 0)
+   call mpi_allreduce(nset,  nset_all,  1, mpi_integer, mpi_sum, mpicom, ierr)
+   call mpi_allreduce(nleft, nleft_all, 1, mpi_integer, mpi_sum, mpicom, ierr)
+   if (masterproc) then
+      write(iulog,'(a,z8.8,a)') 'BFB testing: MXCSR was 0x', old, &
+           '; flush-to-zero and denormals-are-zero now off (as on the GPU)'
+      write(iulog,'(a,i0,a,i0,a,i0,a)') 'BFB testing: dyn_init: FTZ/DAZ had been set on ', nset_all, &
+           ' of ', npes, ' ranks; still set after clearing on ', nleft_all, ' ranks'
+   end if
 end subroutine bfb_fp_env_like_gpu
 
 subroutine bfb_fp_env_recheck()
-   ! Clear FTZ/DAZ again (see bfb_fp_env.c); log the first 10 times they were found set.
+   ! Clear FTZ/DAZ again before a dycore call (see bfb_fp_env.c).  From the master rank,
+   ! report on how many ranks it had been set: always for the first 3 calls, and for
+   ! the first 10 calls where any rank had it set.
    use iso_c_binding,  only: c_int
-   use spmd_utils,     only: masterproc
+   use spmd_utils,     only: masterproc, mpicom, npes
+   use mpi,            only: mpi_integer, mpi_sum
    use cam_logfile,    only: iulog
    interface
       function homme_bfb_fp_env_like_gpu() bind(c, name='homme_bfb_fp_env_like_gpu') result(old)
@@ -2167,14 +2182,18 @@ subroutine bfb_fp_env_recheck()
       end function homme_bfb_fp_env_like_gpu
    end interface
    integer(c_int) :: old
-   integer, save  :: ncalls = 0, nreset = 0
+   integer, save  :: ncalls = 0, nreport = 0
+   integer        :: nset, nset_all, ierr
    ncalls = ncalls + 1
    old = homme_bfb_fp_env_like_gpu()
-   if (iand(old, int(z'8040', c_int)) /= 0) then
-      nreset = nreset + 1
-      if (masterproc .and. nreset <= 10) write(iulog,'(a,z8.8,a,i0,a)') &
-           'BFB testing: MXCSR was 0x', old, ' (flush-to-zero/denormals-are-zero set again) before dycore call ', &
-           ncalls, '; cleared'
+   nset = merge(1, 0, iand(old, int(z'8040', c_int)) /= 0)
+   call mpi_allreduce(nset, nset_all, 1, mpi_integer, mpi_sum, mpicom, ierr)
+   if (masterproc) then
+      if (ncalls <= 3 .or. (nset_all > 0 .and. nreport < 10)) then
+         if (nset_all > 0) nreport = nreport + 1
+         write(iulog,'(a,i0,a,i0,a,i0,a)') 'BFB testing: before dycore call ', ncalls, &
+              ': FTZ/DAZ found set on ', nset_all, ' of ', npes, ' ranks (cleared)'
+      end if
    end if
 end subroutine bfb_fp_env_recheck
 #endif
