@@ -714,10 +714,13 @@ subroutine dyn_init(dyn_in, dyn_out)
    !----------------------------------------------------------------------------
   
    vc_dycore = vc_moist_pressure
-   if (masterproc) then
 #ifdef HOMMEXX_BFB_TESTING
-     call bfb_fp_env_like_gpu()
+   ! Every rank (an earlier version did this on the master rank only, so the other
+   ! ranks kept flushing subnormals; bfb_fp_env_recheck before each dycore call
+   ! now covers that too).
+   call bfb_fp_env_like_gpu()
 #endif
+   if (masterproc) then
      call string_vc(vc_dycore,vc_str)
      write(iulog,*) sub//': vertical coordinate dycore   : ',trim(vc_str)
    end if
