@@ -11,7 +11,7 @@ the state, the tendencies and, in shadow-check runs, the device remap output, at
 every coupling step) are compared in order; the pair passes only if all history
 files are IDENTICAL and all hashes match.  The first differing hash line names the
 step and the fields where the runs first part.  The verdict is
-appended to the GPU test's TestStatus as "<PASS|FAIL> <test> COMPARE_cpu_gpu"
+written to the GPU test's TestStatus (replacing any earlier verdict) as "<PASS|FAIL> <test> COMPARE_cpu_gpu"
 and printed.  Reads the runs; builds and submits nothing.
 
 Usage: bfb_cpu_gpu_compare.py --test-root /glade/derecho/scratch/$USER --test-id bfb1
@@ -111,8 +111,15 @@ def main():
                 notes.append("hashes: {} BFBHASH lines identical".format(n))
         line = "{} {} COMPARE_cpu_gpu".format(verdict, name)
         print(line + "   (" + "; ".join(notes) + ")")
-        with open(os.path.join(gpu, "TestStatus"), "a") as fd:
-            fd.write(line + "\n")
+        # One COMPARE_cpu_gpu line per test: replace an earlier verdict (CIME rejects
+        # duplicate phases in TestStatus).
+        ts = os.path.join(gpu, "TestStatus")
+        kept = []
+        if os.path.isfile(ts):
+            with open(ts) as fd:
+                kept = [l for l in fd if " COMPARE_cpu_gpu" not in l]
+        with open(ts, "w") as fd:
+            fd.writelines(kept + [line + "\n"])
         ok_all = ok_all and verdict == "PASS"
     sys.exit(0 if ok_all else 1)
 
