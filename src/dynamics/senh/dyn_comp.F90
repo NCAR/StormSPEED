@@ -682,7 +682,8 @@ subroutine dyn_init(dyn_in, dyn_out)
     use air_composition,    only: thermodynamic_active_species_liq_idx_dycore,thermodynamic_active_species_ice_idx_dycore
     use air_composition,    only: thermodynamic_active_species_liq_num, thermodynamic_active_species_ice_num
     use air_composition,    only: dry_air_species_num
-    use control_mod,        only: water_loading, num_condensates, condensate_idx, max_condensates
+    use control_mod,        only: water_loading, num_condensates, condensate_idx, max_condensates, use_cpstar
+    use air_composition,    only: senh_constant_kappa, senh_use_cpstar
     use dyn_grid,         only: elem
     use cam_control_mod,  only: aqua_planet, ideal_phys, adiabatic
     use cam_instance,     only: inst_index
@@ -770,6 +771,8 @@ subroutine dyn_init(dyn_in, dyn_out)
        call endrun(sub//': water_species_in_air may list only Q for the preqx target')
     end if
     water_loading = .false.
+    senh_constant_kappa = .false.
+    senh_use_cpstar     = use_cpstar == 1
 #endif
     if (masterproc) then
        write(iulog,*) sub//': HOMME water_loading = ', water_loading
