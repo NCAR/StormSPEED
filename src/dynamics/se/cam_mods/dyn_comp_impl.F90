@@ -901,6 +901,11 @@ end subroutine dyn_init
          do n=1,nsplit
            ! forward-in-time RK, with subcycling
            call t_startf('prim_run_subcycle')
+#ifdef HOMMEXX_BFB_TESTING
+           ! Something can set flush-to-zero again after dyn_init; clear it before
+           ! every dycore step and report when it had been set (first few times).
+           call bfb_fp_env_recheck()
+#endif
            call prim_run_subcycle(dyn_state%elem,hybrid,nets,nete,&
                tstep, single_column_in, TimeLevel, hvcoord, n)
            call t_stopf('prim_run_subcycle')
@@ -2146,6 +2151,29 @@ subroutine bfb_fp_env_like_gpu()
    if (masterproc) write(iulog,'(a,z8.8,a)') 'BFB testing: MXCSR was 0x', old, &
         '; flush-to-zero and denormals-are-zero now off (as on the GPU)'
 end subroutine bfb_fp_env_like_gpu
+
+subroutine bfb_fp_env_recheck()
+   ! Clear FTZ/DAZ again (see bfb_fp_env.c); log the first 10 times they were found set.
+   use iso_c_binding,  only: c_int
+   use spmd_utils,     only: masterproc
+   use cam_logfile,    only: iulog
+   interface
+      function homme_bfb_fp_env_like_gpu() bind(c, name='homme_bfb_fp_env_like_gpu') result(old)
+         import :: c_int
+         integer(c_int) :: old
+      end function homme_bfb_fp_env_like_gpu
+   end interface
+   integer(c_int) :: old
+   integer, save  :: ncalls = 0, nreset = 0
+   ncalls = ncalls + 1
+   old = homme_bfb_fp_env_like_gpu()
+   if (iand(old, int(z'8040', c_int)) /= 0) then
+      nreset = nreset + 1
+      if (masterproc .and. nreset <= 10) write(iulog,'(a,z8.8,a,i0,a)') &
+           'BFB testing: MXCSR was 0x', old, ' (flush-to-zero/denormals-are-zero set again) before dycore call ', &
+           ncalls, '; cleared'
+   end if
+end subroutine bfb_fp_env_recheck
 #endif
 
 end module dyn_comp_impl
