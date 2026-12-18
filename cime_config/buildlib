@@ -518,6 +518,9 @@ def _build_cam(caseroot, libroot, bldroot):
                     os.environ["NVCC_APPEND_FLAGS"] = "--fmad=false"
                 else:
                     cam_cppdefs += " -DHOMMEXX_VECTOR_SIZE=1"
+                    if case.get_value("HOMME_BFB_COMPOSE_MIMIC_GPU"):
+                        # Diagnosis: COMPOSE's GPU code paths on this CPU build
+                        cam_cppdefs += " -DCOMPOSE_MIMIC_GPU -DCOMPOSE_MIMIC_GPU_SERIAL"
                 logger.info("BFB testing build: %s", cam_cppdefs)
 
         # -------------------------------------------------------

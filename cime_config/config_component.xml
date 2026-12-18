@@ -147,6 +147,17 @@
       HOMMEXX_VECTOR_SIZE=1.  Testing only: bfb_pow is an approximation.</desc>
   </entry>
 
+  <entry id="HOMME_BFB_COMPOSE_MIMIC_GPU">
+    <type>logical</type>
+    <valid_values>TRUE,FALSE</valid_values>
+    <default_value>FALSE</default_value>
+    <group>build_component_cam</group>
+    <file>env_build.xml</file>
+    <desc>Diagnosis only, with HOMME_BFB_TESTING on a CPU build: COMPOSE takes its GPU
+      code paths (COMPOSE_MIMIC_GPU on Kokkos Serial), to test whether COMPOSE's separate
+      CPU and GPU paths explain CPU-vs-GPU differences.</desc>
+  </entry>
+
   <entry id="CAM_CONFIG_OPTS">
     <type>char</type>
     <valid_values></valid_values>
