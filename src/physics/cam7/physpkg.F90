@@ -1542,6 +1542,9 @@ contains
     real(r8) :: tmp_pdel  (pcols,pver) ! tmp space
     real(r8) :: tmp_ps    (pcols)      ! tmp space
     real(r8) :: tmp_cpcv  (pcols,pver) ! tmp space
+    real(r8) :: tmp_pint  (pcols,pverp) ! tmp space
+    real(r8) :: tmp_lnpint(pcols,pverp) ! tmp space
+    real(r8) :: tmp_rpdel (pcols,pver)  ! tmp space
     real(r8) :: scaling(pcols,pver)
     logical  :: moist_mixing_ratio_dycore
 
@@ -2610,6 +2613,9 @@ contains
       tmp_pdel(:ncol,:pver)        = state%pdel(:ncol,:pver)
       tmp_ps(:ncol)                = state%ps(:ncol)
       tmp_cpcv(:ncol,:pver)        = cp_or_cv_dycore(:ncol,:pver,lchnk)
+      tmp_pint(:ncol,:pverp)       = state%pint(:ncol,:pverp)
+      tmp_lnpint(:ncol,:pverp)     = state%lnpint(:ncol,:pverp)
+      tmp_rpdel(:ncol,:pver)       = state%rpdel(:ncol,:pver)
       if (trim(cam_take_snapshot_before) == "physics_dme_adjust") then
          call cam_snapshot_all_outfld_tphysac(cam_snapshot_before_num, state, tend, cam_in, cam_out, pbuf,&
                     fh2o, surfric, obklen, flx_heat, cmfmc, dlf, det_s, det_ice, net_flx)
@@ -2632,6 +2638,9 @@ contains
       state%pdel(:ncol,:pver)     = tmp_pdel(:ncol,:pver)
       state%ps(:ncol)             = tmp_ps(:ncol)
       cp_or_cv_dycore(:ncol,:pver,lchnk) = tmp_cpcv(:ncol,:pver)
+      state%pint(:ncol,:pverp)    = tmp_pint(:ncol,:pverp)
+      state%lnpint(:ncol,:pverp)  = tmp_lnpint(:ncol,:pverp)
+      state%rpdel(:ncol,:pver)    = tmp_rpdel(:ncol,:pver)
     else
       !
       ! for moist-mixing ratio based dycores

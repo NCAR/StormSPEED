@@ -21,9 +21,7 @@ subroutine print_budget(hstwr)
  use cam_budget,             only: cam_budget_get_global, is_cam_budget, thermo_budget_histfile_num, thermo_budget_history
  use cam_thermo,             only: thermo_budget_vars_descriptor, thermo_budget_num_vars, thermo_budget_vars_massv,thermo_budget_vars, &
                                    teidx, seidx, keidx, poidx
- use air_composition, only: thermodynamic_active_species_liq_num
- use air_composition, only: thermodynamic_active_species_ice_num
- !use dimensions_mod,         only: use_cslam
+   !use dimensions_mod,         only: use_cslam
  use control_mod,            only: ftype
 
   ! arguments
@@ -425,15 +423,6 @@ subroutine print_budget(hstwr)
    write(iulog,*)" "
    do m_cnst=1,thermo_budget_num_vars
      if (thermo_budget_vars_massv(m_cnst)) then
-      if ((thermo_budget_vars(m_cnst) .eq. 'WL') .or. (thermo_budget_vars(m_cnst) .eq. 'WI')) then
-         if(thermodynamic_active_species_liq_num .eq. 0 ) then
-           write(iulog,*) 'No active liquid species, skipping WL diagnostics'
-           cycle
-         else if (thermodynamic_active_species_ice_num .eq. 0) then
-           write(iulog,*) 'No active ice species, skipping WI diagnostics'
-           cycle
-         end if
-      end if
        write(iulog,*) thermo_budget_vars_descriptor(m_cnst)
        write(iulog,*) "------------------------------"
        call cam_budget_get_global('phBP-phBF',m_cnst,dMdt_efix)
