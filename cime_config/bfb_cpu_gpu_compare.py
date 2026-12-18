@@ -46,12 +46,14 @@ def histories(case_dir):
 
 def bfb_hashes(case_dir):
     """BFBHASH lines (HOMME_BFB_TESTING builds) from the run's atm log, in order."""
-    lines = []
-    for f in sorted(glob.glob(os.path.join(case_dir, "run", "atm.log.*"))):
-        opener = gzip.open if f.endswith(".gz") else open
-        with opener(f, "rt") as fd:
-            lines += [l.split(None, 1)[1].strip() for l in fd if l.startswith("BFBHASH ")]
-    return lines
+    # Only the newest atm log: a rerun case keeps the logs of earlier runs.
+    logs = glob.glob(os.path.join(case_dir, "run", "atm.log.*"))
+    if not logs:
+        return []
+    f = max(logs, key=os.path.getmtime)
+    opener = gzip.open if f.endswith(".gz") else open
+    with opener(f, "rt") as fd:
+        return [l.split(None, 1)[1].strip() for l in fd if l.startswith("BFBHASH ")]
 
 
 def first_hash_mismatch(hg, hc):
