@@ -497,10 +497,21 @@ def _build_cam(caseroot, libroot, bldroot):
                 wrapper = os.path.join(case.get_value("EXEROOT"), "gxx_bfb_wrapper")
                 with open(os.path.join(_CIMEROOT_CAM, "gxx_bfb_wrapper.sh")) as fd:
                     text = fd.read()
-                with open(wrapper, "w") as fd:
-                    fd.write(text.replace("@GXX@", host_cxx).replace(
-                        "@MPICH@", os.environ.get("CRAY_MPICH_DIR", "/usr")))
-                os.chmod(wrapper, 0o755)
+                text = text.replace("@GXX@", host_cxx).replace(
+                    "@MPICH@", os.environ.get("CRAY_MPICH_DIR", "/usr"))
+                # Write a new copy and rename it into place, and only when it changed:
+                # opening the wrapper for writing fails ("Text file busy") while a
+                # compile is still executing it, while a rename never does.
+                old_text = None
+                if os.path.isfile(wrapper):
+                    with open(wrapper) as fd:
+                        old_text = fd.read()
+                if old_text != text:
+                    tmp = "{}.{}".format(wrapper, os.getpid())
+                    with open(tmp, "w") as fd:
+                        fd.write(text)
+                    os.chmod(tmp, 0o755)
+                    os.replace(tmp, wrapper)
                 cxx = wrapper
                 logger.info("NVHPC CPU BFB build: HOMME C++ compiled by %s via %s", host_cxx, wrapper)
             if _bfb_mode(case):
