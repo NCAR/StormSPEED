@@ -281,8 +281,15 @@ subroutine stepon_run2(dyn_in, dyn_out)
    use prim_driver_base,   only: applyCAMforcing_tracers
    use prim_advance_mod,   only: applyCAMforcing_dynamics
    use element_ops,        only: get_temperature
+#if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
+   use hybrid_mod_cam,     only: hybrid_t, config_thread_region
+   use bfb_stage_hash_mod, only: bfb_stage_hash
+#endif
    type (dyn_import_t), intent(inout) :: dyn_in  ! Dynamics import container
    type (dyn_export_t), intent(inout) :: dyn_out ! Dynamics export container
+#if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
+   type(hybrid_t) :: bfb_hybrid
+#endif
    real(r8) :: temperature(np,np,nlev)   ! Temperature from dynamics
    integer :: kptr, ie, ic, m, i, j, k, tl_f, tl_fQdp, velcomp
    real(r8) :: rec2dt
@@ -316,6 +323,13 @@ subroutine stepon_run2(dyn_in, dyn_out)
    ! from the device-remapped forcing; the Fortran state here is not current.
    tl_f = TimeLevel%n0
 #else
+#if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
+   ! BFB testing: Fortran theta-l applies the ftype=2 tracer forcing here, Hommexx inside
+   ! its step; fingerprint the state before and after, as Hommexx does ('pre_forcing',
+   ! 'forcing_q' in prim_step_flexible), so the two can be compared.
+   bfb_hybrid = config_thread_region(par, 'serial')
+   if (ftype==2 .or. ftype==4) call bfb_stage_hash('pre_forcing', dyn_in%elem, 1, nelemd, bfb_hybrid, TimeLevel)
+#endif
    do ie=1,nelemd
 
       tl_f = TimeLevel%n0   ! timelevel which was adjusted by physics
@@ -368,6 +382,9 @@ subroutine stepon_run2(dyn_in, dyn_out)
          end do
       endif ! ftype<0
    end do   ! ie loop
+#if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
+   if (ftype==2 .or. ftype==4) call bfb_stage_hash('forcing_q', dyn_in%elem, 1, nelemd, bfb_hybrid, TimeLevel)
+#endif
 
    if (ftype==1) then
       call applyCAMforcing_dynamics(dyn_in%elem,hvcoord,tl_f,dtime,1,nelemd)
