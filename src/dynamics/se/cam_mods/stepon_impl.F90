@@ -328,14 +328,9 @@ subroutine stepon_run2(dyn_in, dyn_out)
       if ( (ftype==2) .or. (ftype==4) ) then
          ! apply forcing to states tl_f
          ! requires forward-in-time timestepping, checked in namelist_mod.F90
-#ifdef KOKKOS_TARGET
-         ! theta-l_kokkos: Hommexx applies the ftype=2 tracer forcing itself (with the
-         ! moisture adjustment) at the first nsplit iteration, as in E3SM where the state
-         ! lives in C++.  Here the Fortran state is pushed to Hommexx before each dycore
-         ! call, so applying it on the Fortran side too would apply the adjustment twice.
-#else
+
          call applyCAMforcing_tracers(dyn_in%elem(ie),hvcoord,tl_f,tl_fQdp,dtime,.true.)
-#endif
+
       endif ! if ftype == 2 or == 4
 
       !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
