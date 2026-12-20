@@ -282,6 +282,7 @@ subroutine stepon_run2(dyn_in, dyn_out)
    use prim_advance_mod,   only: applyCAMforcing_dynamics
    use element_ops,        only: get_temperature
 #if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
+   use dimensions_mod_cam, only: qsize
    use hybrid_mod_cam,     only: hybrid_t, config_thread_region
    use bfb_stage_hash_mod, only: bfb_stage_hash
 #endif
@@ -289,6 +290,8 @@ subroutine stepon_run2(dyn_in, dyn_out)
    type (dyn_export_t), intent(inout) :: dyn_out ! Dynamics export container
 #if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
    type(hybrid_t) :: bfb_hybrid
+   logical, save  :: bfb_q_done = .false.
+   integer        :: bfb_n0q
 #endif
    real(r8) :: temperature(np,np,nlev)   ! Temperature from dynamics
    integer :: kptr, ie, ic, m, i, j, k, tl_f, tl_fQdp, velcomp
@@ -329,6 +332,20 @@ subroutine stepon_run2(dyn_in, dyn_out)
    ! 'forcing_q' in prim_step_flexible), so the two can be compared.
    bfb_hybrid = config_thread_region(par, 'serial')
    if (ftype==2 .or. ftype==4) call bfb_stage_hash('pre_forcing', dyn_in%elem, 1, nelemd, bfb_hybrid, TimeLevel)
+   ! Hommexx starts from Q = Qdp/dp3d (init_elements_states_c) while physics' first
+   ! step, like the Fortran, sees Q as read_inidat set it.  The moisture adjustment in
+   ! the first tracer forcing uses the dycore's Q, so on the first call only, use the
+   ! same Q as Hommexx here (after d_p_coupling has handed physics the original Q).
+   if (.not. bfb_q_done) then
+      call TimeLevel_Qdp(TimeLevel, qsplit, bfb_n0q)
+      do ie = 1, nelemd
+         do m = 1, qsize
+            dyn_in%elem(ie)%state%Q(:,:,:,m) = dyn_in%elem(ie)%state%Qdp(:,:,:,m,bfb_n0q) / &
+                                               dyn_in%elem(ie)%state%dp3d(:,:,:,TimeLevel%n0)
+         end do
+      end do
+      bfb_q_done = .true.
+   end if
 #endif
    do ie=1,nelemd
 

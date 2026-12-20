@@ -786,12 +786,6 @@ subroutine dyn_init(dyn_in, dyn_out)
        call t_startf('prim_init2')
        call prim_init2(elem,hybrid,nets,nete, TimeLevel, hvcoord)
        call t_stopf('prim_init2')
-#if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
-       ! BFB testing, Fortran theta-l: Hommexx starts from Q = Qdp/dp3d
-       ! (init_elements_states_c), while the Fortran keeps Q as read; the two differ in
-       ! the last bit, and the ftype=2 tracer forcing's moisture adjustment uses Q.
-       call bfb_q_from_qdp(elem, nets, nete)
-#endif
 #if defined(SE_GFR_DEVICE_CHECK) || defined(SE_GFR_DEVICE_COUPLING)
        ! Device remap (shadow check or coupling): set up Hommexx's GllFvRemap
        if (fv_nphys > 0) call gfr_device_check_init()
@@ -839,26 +833,6 @@ subroutine dyn_init(dyn_in, dyn_out)
    end if
 
 end subroutine dyn_init
-
-#if defined(HOMMEXX_BFB_TESTING) && !defined(KOKKOS_TARGET)
-subroutine bfb_q_from_qdp(elem, nets, nete)
-   use element_mod,        only: element_t
-   use dyn_grid_impl,      only: TimeLevel
-   use time_mod,           only: TimeLevel_Qdp
-   use control_mod_cam,    only: qsplit
-   use dimensions_mod_cam, only: qsize
-   type(element_t), intent(inout) :: elem(:)
-   integer,         intent(in)    :: nets, nete
-   integer :: ie, q, n0_qdp
-   call TimeLevel_Qdp(TimeLevel, qsplit, n0_qdp)
-   do ie = nets, nete
-      do q = 1, qsize
-         elem(ie)%state%Q(:,:,:,q) = elem(ie)%state%Qdp(:,:,:,q,n0_qdp) / &
-                                     elem(ie)%state%dp3d(:,:,:,TimeLevel%n0)
-      end do
-   end do
-end subroutine bfb_q_from_qdp
-#endif
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !-----------------------------------------------------------------------
   !BOP
