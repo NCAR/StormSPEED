@@ -46,7 +46,8 @@ Purpose of changes (include the issue number and title text for each relevant Gi
 - read_inidat: the water in dp3d (vapor, plus the listed condensates with loading on) is used for the dry-mass
   scaling, the moist/dry factor of 'dry' tracers and the PSDRY-to-moist conversion (unchanged for 'Q').
 - preqx stays vapor-only; preqx aborts if condensates are listed.
-- Thermodynamic budgets enabled for SE-NH on the GLL grid.
+- Thermodynamic budgets enabled for SE-NH on the GLL grid. dycore_budget prints the physics energy and tracer
+  mass budgets; SE's dycore-internal budgets need budget stages HOMME does not record.
 
 Describe any changes made to build system: N/A
 Describe any changes made to the namelist: water_species_in_air default 'Q' for se_dyn_target theta-l and preqx.
@@ -68,7 +69,7 @@ M       src/dynamics/senh/dyn_comp.F90
 M       src/dynamics/senh/dp_coupling.F90
   - all-species pdeldry; cp_or_cv_dycore updated each physics step; OpenMP-private work variables
 M       src/dynamics/senh/dycore_budget.F90
-  - budget printing enabled for SENH
+  - budget printing enabled for SENH; commented-out SE dycore-budget template removed
 M       src/utils/air_composition.F90
   - SENH cp_or_cv_dycore: theta-l cpd*R*/Rd; preqx cp* or cpairv
 M       src/control/cam_budget.F90
@@ -85,20 +86,149 @@ M       bld/namelist_files/namelist_defaults_senh.xml
 If there were any failures reported from running test_driver.sh on any test
 platform, they are listed below with their justification.
 
-aux_cam_e3sm vs cam6_4_219_ss.08_e3sm_<compiler> (candidate baselines generated as stormspeed_d1513aa7_e3sm_<compiler>):
-  derecho/intel (35), derecho/gnu (16), izumi/gnu (8), izumi/nag (1), izumi/intel (1): every test DIFF only
-    (expected answer change); all restart, PE-layout, threading, initial-condition and debug comparisons PASS.
-  derecho/nvhpc canary: PASS.  GPU SMS_Ln9 ne30pg2 FHISTC_LTso theta-l_kokkos (derecho_gnu): PASS.
-aux_cam derecho/intel (62) vs cam6_4_219_intel: answers identical to CAM wherever CAM has a baseline.
-  32 PASS; 23 NLFAIL (StormSPEED's stream_ndep_mapalgo, as in earlier tags); no CAM baseline (expected):
-  FKESSLER theta-l ERP_Ln27/ERS_Ln27 (4), SHM (2).
-  ERC_D_Ln9.ne3_ne3_mg37.QPC7.derecho_intel.cam-outfrq9s_rttov MODEL_BUILD FAIL: RTTOV library moved by CISL
-    (ESCOMP/CAM#1745); affects CAM too.
+derecho/intel/aux_cam_e3sm (vs cam6_4_219_ss.08_e3sm_intel):
+  ERI_D_Ln18.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq3s_eri_thetal (Overall: DIFF) details:
+  ERI_D_Ln18.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq3s_eri_thetal_kokkos (Overall: DIFF) details:
+  ERP_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERP_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERP_Ln9.ne30pg3_ne30pg3_mg17.F2000climo.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERP_Ln9.ne30pg3_ne30pg3_mg17.F2000climo.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERP_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERP_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne16pg3_ne16pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln9.ne16pg3_ne16pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne30pg2_ne30pg2_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln9.ne30pg2_ne30pg2_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne30pg3_ne30pg3_mg17.F2000climo.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln9.ne30pg3_ne30pg3_mg17.F2000climo.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne3_ne3_mg37.QPC6.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln9.ne3_ne3_mg37.QPC6.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_hy (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos_hy (Overall: DIFF) details:
+  PEM_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  PEM_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  PET_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3_ne3_mg37.QPC6.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne3_ne3_mg37.QPC6.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_hy (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos_hy (Overall: DIFF) details:
+  SMS_Ln9.ne30pg3_ne30pg3_mt232.FHISTC_MTso.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_Ln9.ne30pg3_ne30pg3_mt232.FHISTC_MTso.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+     - expected answer change vs cam6_4_219_ss.08_e3sm: the water_species_in_air='Q' default
+       (full physics) and the SE-NH temperature scaling (all); BASELINE DIFF only, all RUN,
+       restart, PE-layout, threading and initial-condition comparisons PASS
+
+derecho/gnu/aux_cam_e3sm (vs cam6_4_219_ss.08_e3sm_gnu):
+  ERP_Ln27.ne16_g17.FKESSLER.derecho_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERP_Ln27.ne16_g17.FKESSLER.derecho_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.derecho_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.derecho_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_hy (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos_hy (Overall: DIFF) details:
+  SMS_D_Ln9.ne16_g17.FKESSLER.derecho_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne16_g17.FKESSLER.derecho_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3_ne3_mg37.QPC6.derecho_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne3_ne3_mg37.QPC6.derecho_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_hy (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos_hy (Overall: DIFF) details:
+     - expected answer change vs cam6_4_219_ss.08_e3sm: the water_species_in_air='Q' default
+       (full physics) and the SE-NH temperature scaling (all); BASELINE DIFF only, all RUN,
+       restart, PE-layout, threading and initial-condition comparisons PASS
+
+izumi/nag/aux_cam_e3sm (vs cam6_4_219_ss.08_e3sm_nag):
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_nag.cam-outfrq9s_thetal (Overall: DIFF) details:
+     - expected answer change vs cam6_4_219_ss.08_e3sm: the water_species_in_air='Q' default
+       (full physics) and the SE-NH temperature scaling (all); BASELINE DIFF only, all RUN,
+       restart, PE-layout, threading and initial-condition comparisons PASS
+
+izumi/gnu/aux_cam_e3sm (vs cam6_4_219_ss.08_e3sm_gnu):
+  ERP_Ln27.ne16_g17.FKESSLER.izumi_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERP_Ln27.ne16_g17.FKESSLER.izumi_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.izumi_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.izumi_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_gnu.cam-outfrq9s_thetal (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_gnu.cam-outfrq9s_thetal_hy (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_gnu.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_gnu.cam-outfrq9s_thetal_kokkos_hy (Overall: DIFF) details:
+     - expected answer change vs cam6_4_219_ss.08_e3sm: the water_species_in_air='Q' default
+       (full physics) and the SE-NH temperature scaling (all); BASELINE DIFF only, all RUN,
+       restart, PE-layout, threading and initial-condition comparisons PASS
+
+izumi/intel/aux_cam_e3sm (vs cam6_4_219_ss.08_e3sm_intel):
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+     - expected answer change vs cam6_4_219_ss.08_e3sm: the water_species_in_air='Q' default
+       (full physics) and the SE-NH temperature scaling (all); BASELINE DIFF only, all RUN,
+       restart, PE-layout, threading and initial-condition comparisons PASS
+
+derecho/nvhpc/aux_cam_e3sm_canary:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_nvhpc.cam-outfrq9s_thetal: PASS (build and run)
+
+derecho/gnu GPU (theta-l_kokkos):
+  SMS_Ln9.ne30pg2_ne30pg2_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos_gpu: PASS (build and run)
+
+derecho/intel/aux_cam (vs cam6_4_219_intel):
+  ERC_D_Ln9.ne3_ne3_mg37.QPC7.derecho_intel.cam-outfrq9s_rttov (Overall: FAIL) details:
+     - RTTOV library location moved by CISL - see issue https://github.com/ESCOMP/CAM/issues/1745
+
+  ERP_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERP_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal (Overall: DIFF) details:
+  ERS_Ln27.ne16_g17.FKESSLER.derecho_intel.cam-outfrq9s_thetal_kokkos (Overall: DIFF) details:
+  SHM_D_Ln3.f10_f10_mg37.QPMOZ.derecho_intel.cam-outfrq3s_chemproc (Overall: DIFF) details:
+  SHM_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s (Overall: DIFF) details:
+     - no cam6_4_219_intel baseline for these StormSPEED tests (BASELINE: directory does not exist);
+       all other phases PASS
+
+  ERC_D_Ln9.f09_f09_mt233.FHIST_BDRD.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  ERC_D_Ln9.mpasa120_mpasa120.F2000climo.derecho_intel.cam-outfrq9s_mpasa120 (Overall: NLFAIL) details:
+  ERC_D_Ln9.mpasa120_mpasa120.FHISTC_LTso.derecho_intel.cam-outfrq9s_mpasa120 (Overall: NLFAIL) details:
+  ERC_D_Ln9.ne30pg3_ne30pg3_mt233.F1850C_LTso.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  ERC_D_Ln9.ne3pg3_ne3pg3_mt233.FHISTC_LTso.derecho_intel.cam-outfrq9s_mcsp (Overall: NLFAIL) details:
+  ERC_D_Ln9_P128x4.ne30pg3_ne30pg3_mt233.F1850C_LTso.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  ERC_Ln9.C96_C96_mt233.F2000climo.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  ERI_D_Ln18.f09_f09_mt233.FHIST.derecho_intel.cam-outfrq3s_eri (Overall: NLFAIL) details:
+  ERI_D_Ln18.f19_f19_mt233.FHIST_C5.derecho_intel.cam-outfrq3s_eri (Overall: NLFAIL) details:
+  ERI_D_Ln18.ne16pg3_ne16pg3_mt233.FHIST_C4.derecho_intel.cam-outfrq3s_eri (Overall: NLFAIL) details:
+  ERI_D_Ln18.ne30pg3_ne30pg3_mt233.FHISTC_LTso.derecho_intel.cam-outfrq3s_eri (Overall: NLFAIL) details:
+  ERP_D_Ln9.ne30pg3_ne30pg3_mt233.F1850C_MTso.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  ERP_Ln9.f19_f19_mt233.FWsc1850.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  ERR_Ld3.ne16pg3_ne16pg3_mt233.FHISTC_LTso.derecho_intel.cam-outfrq1d_bwic_newyear (Overall: NLFAIL) details:
+  SMS_D_Ld5.f09_f09_mt233.PC6.derecho_intel.cam-cam6_port_f09 (Overall: NLFAIL) details:
+  SMS_D_Ld5.f19_f19_mt233.PC4.derecho_intel.cam-cam4_port5d (Overall: NLFAIL) details:
+  SMS_D_Ln9.f09_f09_mt233.FSD.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  SMS_D_Ln9.f19_f19_mt233.FHIST_C5.derecho_intel.cam-mam7 (Overall: NLFAIL) details:
+  SMS_D_Ln9.ne0ARCTICne30x4_ne0ARCTICne30x4_mt12.FHIST.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  SMS_D_Ln9.ne30pg3_ne30pg3_mt233.FHISTC_MTso.derecho_intel.cam-outfrq9s (Overall: NLFAIL) details:
+  SMS_Ld1.f09_f09_mt233.FCHIST_GC.derecho_intel.cam-outfrq1d (Overall: NLFAIL) details:
+  SMS_Ln9.f09_f09_mt233.F2010climo.derecho_intel.cam-nudging (Overall: NLFAIL) details:
+  SMS_Ln9.f19_f19_mt233.F2000climo.derecho_intel.cam-silhs (Overall: NLFAIL) details:
+     - namelist difference only (StormSPEED's stream_ndep_mapalgo setting, as in earlier tags);
+       answers bit-for-bit with cam6_4_219_intel
+
+All other aux_cam tests PASS (32): answers identical to CAM wherever CAM has a baseline.
+
+Baselines generated: stormspeed_d1513aa7_e3sm_intel, _gnu (derecho); stormspeed_d1513aa7_e3sm_gnu, _nag,
+  _intel (izumi); renamed to cam6_4_219_ss.09_e3sm_* when tagged.
+
 Additional verification (derecho/intel, ne3pg3 FHISTC_LTso theta-l):
   - with water_species_in_air='Q' in both, the condensate-loading code (without the forcing changes) is BFB
     with ss.08 for theta-l and theta-l_kokkos (SMS_D);
   - condensate loading on (all five MG3 condensates), node-shared memory active: PET, ERS and SMS_D PASS;
-  - the review fixes leave the default bit-for-bit (SMS_D vs the pre-fix run: history and initial files identical).
+  - the review fixes leave the default bit-for-bit (SMS_D vs the pre-fix run: history and initial files identical);
+  - thermodynamic budgets on (thermo_budget_history), intel and gnu: physics and dycore energy tendencies of the
+    energy fixer and the parameterizations agree to ~1e-11; tracer mass budgets conserved.
 
 CAM tag used for the baseline comparison tests if different than previous
 tag: N/A
@@ -114,7 +244,7 @@ Known issues:
   - Hommexx (theta-l_kokkos) hard-codes HOMME's physical constants while Fortran HOMME uses CAM's; a fix is
     pending upstream (E3SM), so the Kokkos target's energy budgets close only to that difference.
   - The energy-fixer consistency check in dycore_budget.F90 (SE and SE-NH) is printed but not enforced;
-    reported to CAM, to be fixed together with SE.
+    reported to CAM, to be fixed together with SE. SE-NH's comparison passes with the budgets on.
   - Condensate loading on is software-tested (threading, restart, debug, GPU build); its scientific
     validation is ongoing.
 
