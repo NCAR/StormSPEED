@@ -588,6 +588,7 @@ subroutine diag_dynvar_ic(elem)
    use air_composition,        only: thermodynamic_active_species_idx
    use air_composition,        only: thermodynamic_active_species_idx_dycore
    use hycoef,                 only: hyai, hybi, ps0
+   use control_mod,            only: water_loading, num_condensates, condensate_idx, max_condensates
    ! arguments
    type(element_t) , intent(in)    :: elem(1:nelemd)
 
@@ -604,6 +605,7 @@ subroutine diag_dynvar_ic(elem)
    real(r8)              :: qtmp(np,np,nlev), dp_ref(np,np,nlev), ps_ref(np,np)
    real(r8), allocatable :: factor_array(:,:,:)
    integer               :: astat
+   integer               :: nw, wq(1+max_condensates)  ! water tracers in dp3d
    character(len=*), parameter :: prefix = 'diag_dynvar_ic: '
    !----------------------------------------------------------------------------
 
@@ -700,6 +702,14 @@ subroutine diag_dynvar_ic(elem)
       allocate(factor_array(np,np,nlev),stat=astat)
       if (astat /= 0) call endrun(prefix//"Allocate factor_array failed")
 
+      ! water tracers in dp3d: vapor (tracer 1), and the listed condensates with loading
+      nw    = 1
+      wq(1) = 1
+      if (water_loading) then
+         wq(2:1+num_condensates) = condensate_idx(1:num_condensates)
+         nw = 1 + num_condensates
+      end if
+
       do ie = 1, nelemd
          call get_temperature(elem(ie),temperature,hvcoord,tl_f)
          call outfld('T&IC' ,RESHAPE(temperature(:,:,:), (/npsq,nlev/))    ,npsq,ie)
@@ -707,9 +717,10 @@ subroutine diag_dynvar_ic(elem)
          call outfld('V&IC', RESHAPE(elem(ie)%state%v(:,:,2,:,tl_f), (/npsq,nlev/)), npsq, ie)
 
          ! theta-l holds all tracers as moist mixing ratios (Qdp/dp3d).  Write the IC in
-         ! CAM's convention: 'wet' constituents moist, 'dry' constituents dry, using physics'
-         ! dry definition (set_state_pdry): q_dry = q_moist/(1 - qv).  read_inidat inverts this.
-         factor_array(:,:,:) = 1.0_r8/(1.0_r8 - elem(ie)%state%Qdp(:,:,:,1,tl_qdp)/ &
+         ! CAM's convention: 'wet' constituents moist, 'dry' constituents dry, with the dry
+         ! definition of pdeldry: q_dry = q_moist/(1 - qw), qw = the water in dp3d.
+         ! read_inidat inverts this.
+         factor_array(:,:,:) = 1.0_r8/(1.0_r8 - sum(elem(ie)%state%Qdp(:,:,:,wq(1:nw),tl_qdp), dim=4)/ &
               elem(ie)%state%dp3d(:,:,:,tl_f))
          do m_cnst = 1, qsize
             if (cnst_type(m_cnst) == 'wet') then
