@@ -12,27 +12,40 @@ Newest entries are at the top.  CAM's own history is in doc/ChangeLog.
 
 ===============================================================
 
-Tag name: cam6_4_219_ss.09 (tentative; assigned at merge)
-Originator(s): Nicholas Androski
-Date: Nov 18, 2026
-One-line Summary: SE-NH condensate water loading (HOMME port of mt5555/E3SM PR #10) and energy-consistent physics coupling
-Github PR URL: TBD
+Tag name: cam6_4_219_ss.09
+Originator(s): Nicholas Androski (condensate loading); John Truesdale (integration, testing, fixes)
+Date: Dec 21, 2026
+One-line Summary: SE-NH condensate water loading (HOMME stormspeed_homme.03) and energy-consistent physics coupling
+Github PR URL: https://github.com/NCAR/StormSPEED/pull/119 (supersedes #117)
 
 Purpose of changes (include the issue number and title text for each relevant GitHub issue):
 - Condensate water loading for SE-NH (HOMME theta-l): dp3d and ps carry the mass of dry air, vapor and the
   condensates listed in water_species_in_air, and R* = Rd*q_dry + Rv*qv, so theta_v is the density potential
   temperature. HOMME side is a port of mt5555/E3SM PR #10 (water_loading, condensate_idx, get_q_dry,
-  get_R_star(R,q_dry,qv); Fortran and Kokkos) on stormspeed_homme.01. CAM sets HOMME's condensate list from
-  water_species_in_air, so CAM and HOMME use one list. Off by default (water_species_in_air='Q'), as in HOMME/EAM.
-- Energy consistency of physics forcing for SE-NH: the physics T increment is rescaled by cpairv/cp_or_cv_dycore
-  with cp_or_cv_dycore = cpd*R*/Rd (HOMME applies heating at constant nonhydrostatic pressure, so the dycore gains
-  cp* dT). SENH dycore-energy diagnostics use the SE energy formula with that cp.
+  get_R_star; Fortran and Kokkos), tagged stormspeed_homme.03 (= stormspeed_homme.02 + the port). CAM sets
+  HOMME's condensate list from water_species_in_air, so CAM and HOMME use one list. Listing condensates turns
+  the loading on; the default 'Q' keeps it off.
+- Default water_species_in_air = 'Q' for SE-NH. Earlier tags inherited CAM's microphysics-based default (MG3:
+  'Q','CLDLIQ','CLDICE','RAINQM','SNOWQM','GRAUQM'), designed for dry-mass dycores (SE, MPAS) that carry the
+  condensates thermodynamically, while HOMME's dynamics was vapor-only. The mismatch affected CAM's energy
+  accounting (energy fixer, budget diagnostics) only: HOMME's dynamics is the same with either setting, and the
+  effect on the state was through the global energy fixer (spatially uniform), not mesoscale structure.
+  Mesoscale effects of condensates (updraft buoyancy, precipitation drag, cold pools, surface pressure) come
+  with the condensate loading, which this tag adds as an option.
+- Energy consistency of physics forcing for SE-NH: SE-NH joins MPAS and SE in tphysac's temperature scaling,
+  which rescales the physics T increment by cpairv/cp_or_cv_dycore so the dycore gains the energy physics
+  computed. cp_or_cv_dycore is cpd*R*/Rd for theta-l (HOMME's constant-kappa enthalpy); for preqx it is HOMME's
+  cp (cp* with use_cpstar=1, else cpairv, i.e. no scaling). Earlier tags passed the unscaled increment, so
+  moist columns gained about 0.6*qv more energy than physics computed (removed globally by the fixer).
 - physics_dme_adjust for SE-NH is diagnostic only (HOMME's applyCAMforcing_tracers does the moist-mass
-  adjustment) and restores the state; it runs every step so the physics_dme_adjust snapshots work without
-  thermo_budget_history.
-- d_p_coupling: pdeldry from all listed water species is kept (it was recomputed from vapor only), so Kessler's
-  dry mixing ratios and dry density and the wet<->dry conversions use HOMME's dry mass.
-- preqx stays vapor-only (water loading is theta-l only); preqx aborts if condensates are listed.
+  adjustment) and restores the state (q, pdel, ps, pint, lnpint, rpdel, cp_or_cv_dycore); it runs every step so
+  the physics_dme_adjust snapshots work without thermo_budget_history.
+- d_p_coupling: pdeldry uses all listed water species, so dry mixing ratios, dry density and the wet<->dry
+  conversions use HOMME's dry mass. derived_phys's work variables are OpenMP-private (a data race made threaded
+  runs depend on thread timing; found by the PET test).
+- read_inidat: the water in dp3d (vapor, plus the listed condensates with loading on) is used for the dry-mass
+  scaling, the moist/dry factor of 'dry' tracers and the PSDRY-to-moist conversion (unchanged for 'Q').
+- preqx stays vapor-only; preqx aborts if condensates are listed.
 - Thermodynamic budgets enabled for SE-NH on the GLL grid.
 
 Describe any changes made to build system: N/A
@@ -41,25 +54,27 @@ Describe any changes made to the namelist: water_species_in_air default 'Q' for 
 List any changes to the defaults for the boundary datasets: N/A
 Describe any substantial timing or memory changes: SE-NH calls physics_dme_adjust (diagnostic, column-local)
   every step: all of tphysac was ~0.5% of dyn_run in an ne30 FKESSLER theta-l test.
-Code reviewed by: TBD
+Code reviewed by: John Truesdale; GitHub Copilot review of #119 (all points addressed or reported upstream)
 List all files eliminated: N/A
 List all files added and what they do: N/A
 
 List all existing files that have been modified, and describe the changes:
-M       src/dynamics/senh/dycore (submodule pointer; .gitmodules fxtag to be updated to the new HOMME tag)
-  - HOMME water_loading port (control_mod, namelist_mod, element_ops, prim_driver_base, theta-l_kokkos C++)
+M       .gitmodules, src/dynamics/senh/dycore
+  - HOMME stormspeed_homme.03 (submodule pointer and fxtag): water_loading port (control_mod, namelist_mod,
+    element_ops, prim_driver_base, theta-l_kokkos C++)
 M       src/dynamics/senh/dyn_comp.F90
-  - set HOMME water_loading/condensate_idx from water_species_in_air; preqx guard; full Q to set_thermostate
+  - set HOMME water_loading/condensate_idx from water_species_in_air; preqx guard and heat-capacity case;
+    full Q to set_thermostate; read_inidat water column with condensates
 M       src/dynamics/senh/dp_coupling.F90
-  - all-species pdeldry kept; cp_or_cv_dycore updated each physics step
+  - all-species pdeldry; cp_or_cv_dycore updated each physics step; OpenMP-private work variables
 M       src/dynamics/senh/dycore_budget.F90
   - budget printing enabled for SENH
 M       src/utils/air_composition.F90
-  - SENH cp_or_cv_dycore = cpd*R*/Rd
+  - SENH cp_or_cv_dycore: theta-l cpd*R*/Rd; preqx cp* or cpairv
 M       src/control/cam_budget.F90
   - thermo budgets allowed for SENH (GLL grid)
 M       src/physics/cam/check_energy.F90
-  - SE energy formula for SENH dycore-energy diagnostics
+  - SE energy formula for SENH dycore-energy diagnostics; test-tracer budget stage names (TT_phAM/TT_dyAM)
 M       src/physics/cam/physics_types.F90
   - SENH no longer returns early from physics_dme_adjust (diagnostic use)
 M       src/physics/cam/physpkg.F90, src/physics/cam7/physpkg.F90, src/physics/simple/physpkg.F90
@@ -70,23 +85,38 @@ M       bld/namelist_files/namelist_defaults_senh.xml
 If there were any failures reported from running test_driver.sh on any test
 platform, they are listed below with their justification.
 
-aux_cam_e3sm and aux_cam_preqx: not yet run.
-Expected: answer changes in every SE-NH test (theta-l, theta-l_kokkos, preqx) from the T rescaling, including
-  water_species_in_air='Q'. With 'Q', the HOMME port itself is BFB.
-Developer verification (derecho/intel, FKESSLER ne30_ne30 theta-l moist bubble, reduced radius X=120, 150 steps,
-  against the developer's earlier SourceMods on the same base):
-  water_species_in_air='Q': BFB.
-  'Q','CLDLIQ','RAINQM': roundoff-only differences from the HOMME port; the pdeldry fix is the only physics change.
-  Column mass, tracer and energy-budget diagnostics: same pass pattern as the earlier SourceMods.
-Builds: FKESSLER theta-l (ne30_ne30), QPC6 and QPC7 theta-l (ne30pg2). Kokkos not built.
-  preqx does not build on stormspeed before this change (dyn_comp.F90 imports fine_ne, hypervis_power and
-  max_hypervis_courant, absent from HOMME's control_mod at stormspeed_homme.01); the preqx guard is untested.
+aux_cam_e3sm vs cam6_4_219_ss.08_e3sm_<compiler> (candidate baselines generated as stormspeed_d1513aa7_e3sm_<compiler>):
+  derecho/intel (35), derecho/gnu (16), izumi/gnu (8), izumi/nag (1), izumi/intel (1): every test DIFF only
+    (expected answer change); all restart, PE-layout, threading, initial-condition and debug comparisons PASS.
+  derecho/nvhpc canary: PASS.  GPU SMS_Ln9 ne30pg2 FHISTC_LTso theta-l_kokkos (derecho_gnu): PASS.
+aux_cam derecho/intel (62) vs cam6_4_219_intel: answers identical to CAM wherever CAM has a baseline.
+  32 PASS; 23 NLFAIL (StormSPEED's stream_ndep_mapalgo, as in earlier tags); no CAM baseline (expected):
+  FKESSLER theta-l ERP_Ln27/ERS_Ln27 (4), SHM (2).
+  ERC_D_Ln9.ne3_ne3_mg37.QPC7.derecho_intel.cam-outfrq9s_rttov MODEL_BUILD FAIL: RTTOV library moved by CISL
+    (ESCOMP/CAM#1745); affects CAM too.
+Additional verification (derecho/intel, ne3pg3 FHISTC_LTso theta-l):
+  - with water_species_in_air='Q' in both, the condensate-loading code (without the forcing changes) is BFB
+    with ss.08 for theta-l and theta-l_kokkos (SMS_D);
+  - condensate loading on (all five MG3 condensates), node-shared memory active: PET, ERS and SMS_D PASS;
+  - the review fixes leave the default bit-for-bit (SMS_D vs the pre-fix run: history and initial files identical).
 
 CAM tag used for the baseline comparison tests if different than previous
 tag: N/A
 
-Summarize any changes to answers: all SE-NH configurations change answers (T rescaling); condensate loading
+Summarize any changes to answers: all full-physics SE-NH configurations change answers: the default
+water_species_in_air='Q' (consistent with HOMME's vapor-only dynamics) and the energy-consistent temperature
+scaling. Simple-physics SE-NH tests change through the scaling. Other dycores are unchanged. Condensate loading
 is opt-in through water_species_in_air.
+
+Known issues:
+  - preqx does not build on stormspeed (pre-existing: senh dyn_comp.F90 imports theta-l-only HOMME names and
+    modules); the preqx guard and heat-capacity case are untested.
+  - Hommexx (theta-l_kokkos) hard-codes HOMME's physical constants while Fortran HOMME uses CAM's; a fix is
+    pending upstream (E3SM), so the Kokkos target's energy budgets close only to that difference.
+  - The energy-fixer consistency check in dycore_budget.F90 (SE and SE-NH) is printed but not enforced;
+    reported to CAM, to be fixed together with SE.
+  - Condensate loading on is software-tested (threading, restart, debug, GPU build); its scientific
+    validation is ongoing.
 
 ===============================================================
 
