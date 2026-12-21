@@ -681,6 +681,9 @@ subroutine dyn_init(dyn_in, dyn_out)
     use air_composition,    only: thermodynamic_active_species_liq_idx,thermodynamic_active_species_ice_idx
     use air_composition,    only: thermodynamic_active_species_liq_idx_dycore,thermodynamic_active_species_ice_idx_dycore
     use air_composition,    only: thermodynamic_active_species_liq_num, thermodynamic_active_species_ice_num
+    use air_composition,    only: dry_air_species_num
+    use control_mod,        only: water_loading, num_condensates, condensate_idx, max_condensates, use_cpstar
+    use air_composition,    only: senh_constant_kappa, senh_use_cpstar
     use dyn_grid,         only: elem
     use cam_control_mod,  only: aqua_planet, ideal_phys, adiabatic
     use cam_instance,     only: inst_index
@@ -740,6 +743,41 @@ subroutine dyn_init(dyn_in, dyn_out)
           write(iulog,*) sub//": m,thermodynamic_active_species_idx_ice_dycore: ",m,thermodynamic_active_species_ice_idx_dycore(m)
        end if
     end do
+
+    ! Condensate water loading in HOMME (theta-l): dp3d is the mass of dry air plus
+    ! every water species listed in water_species_in_air, so HOMME needs the tracer
+    ! indices of the condensates (vapor is always tracer 1). Deriving them from
+    ! water_species_in_air keeps HOMME (R*, applyCAMforcing mass adjustment) and CAM
+    ! (pdeldry, cp_or_cv_dycore, generalized virtual temperature) on the same list.
+    ! water_species_in_air='Q' (the SE-NH default) gives water_loading=.false., which
+    ! reproduces the vapor-only formulation.
+    num_condensates   = 0
+    condensate_idx(:) = 0
+    do m = dry_air_species_num+1, thermodynamic_active_species_num
+       if (thermodynamic_active_species_idx_dycore(m) == 1) cycle ! water vapor
+       num_condensates = num_condensates + 1
+       if (num_condensates > max_condensates) then
+          call endrun(sub//': more condensates in water_species_in_air than HOMME max_condensates')
+       end if
+       condensate_idx(num_condensates) = thermodynamic_active_species_idx_dycore(m)
+    end do
+#ifdef MODEL_THETA_L
+    water_loading = use_moisture .and. num_condensates > 0
+#else
+    ! preqx: HOMME water loading (get_q_dry, R* with condensates) exists only in theta-l,
+    ! so preqx stays vapor-only; listing condensates would add their mass to dp3d
+    ! without their effect on the gas constant.
+    if (num_condensates > 0) then
+       call endrun(sub//': water_species_in_air may list only Q for the preqx target')
+    end if
+    water_loading = .false.
+    senh_constant_kappa = .false.
+    senh_use_cpstar     = use_cpstar == 1
+#endif
+    if (masterproc) then
+       write(iulog,*) sub//': HOMME water_loading = ', water_loading
+       if (water_loading) write(iulog,*) sub//': HOMME condensate_idx = ', condensate_idx(1:num_condensates)
+    end if
 
     ! Initialize the import/export objects
     if(par%dynproc) then
@@ -928,6 +966,7 @@ subroutine read_inidat(dyn_in)
   use co2_cycle,               only: co2_implements_cnst, co2_init_cnst
   use const_init,              only: cnst_init_default
   use control_mod_cam,         only: initial_total_mass
+  use control_mod,             only: water_loading, num_condensates, condensate_idx, max_condensates
   use dimensions_mod_cam,      only: cnst_name_gll, cnst_longname_gll
   use dof_mod,                 only: putUniquePoints
   use edge_mod,                only : edgevpack_nlyr, edgevunpack_nlyr, edge_g
@@ -1012,6 +1051,7 @@ subroutine read_inidat(dyn_in)
     real(r8)              :: ps_mean, psdry_mean, psdry_chk
     real(r8)              :: dp_dry(np,np,nlev), dp_wet(np,np,nlev)
     real(r8)              :: qv_old(np,np,nlev)
+    integer               :: nw, wq(1+max_condensates)  ! water tracers in dp3d
 
     tl = 1
 
@@ -1459,16 +1499,24 @@ subroutine read_inidat(dyn_in)
    nete = nelemd
    hybrid = hybrid_create(par, 0, 1)
 
+   ! water tracers in dp3d: vapor (tracer 1), and the listed condensates with loading
+   nw    = 1
+   wq(1) = 1
+   if (water_loading) then
+      wq(2:1+num_condensates) = condensate_idx(1:num_condensates)
+      nw = 1 + num_condensates
+   end if
+
    ! A PS (moist) IC carries 'dry' constituents as dry mixing ratios (CAM convention), but
-   ! theta-l holds all tracers moist.  Convert with physics' dry definition (set_state_pdry):
-   ! q_moist = q_dry*(1 - qv).  Done before mass scaling, which assumes moist 'dry' tracers.
+   ! theta-l holds all tracers moist.  Convert with the dry definition of pdeldry:
+   ! q_moist = q_dry*(1 - qw), qw = the water in dp3d.  Done before mass scaling, which assumes moist 'dry' tracers.
    ! PSDRY ICs are converted to moist after the scaling block.
    if (inic_wet .and. iam < par%nprocs) then
       do ie = 1, nelemd
          do m_cnst = 1, qsize
             if (cnst_type(m_cnst) == 'dry') then
                elem(ie)%state%Q(:,:,:,m_cnst) = max(qmin(m_cnst), &
-                    elem(ie)%state%Q(:,:,:,m_cnst)*(1._r8 - elem(ie)%state%Q(:,:,:,1)))
+                    elem(ie)%state%Q(:,:,:,m_cnst)*(1._r8 - sum(elem(ie)%state%Q(:,:,:,wq(1:nw)), dim=4)))
             end if
          end do
       end do
@@ -1481,7 +1529,7 @@ subroutine read_inidat(dyn_in)
          ! HOMME's prim_set_mass scales total mass to control_mod%initial_total_mass, which CAM
          ! never sets.  Scale in the IC's native basis: moist for PS ICs, dry for PSDRY ICs (which
          ! are converted to moist after this block).  The target is the requested global-mean dry
-         ! surface pressure plus the global-mean water vapor column (zero in the dry basis), so
+         ! surface pressure plus the global-mean water column (zero in the dry basis), so
          ! only dry air is scaled.  Wet tracers are rescaled to conserve their mass in either
          ! basis; dry tracers keep their mixing ratio, as in CAM SE prim_set_dry_mass.
 
@@ -1496,7 +1544,7 @@ subroutine read_inidat(dyn_in)
             ps_tmp(:,:,ie) = elem(ie)%state%ps_v(:,:,TimeLevel%n0)
             if (inic_wet) then
                psdry_tmp(:,:,ie) = elem(ie)%state%ps_v(:,:,TimeLevel%n0) - &
-                    sum(elem(ie)%state%dp3d(:,:,:,TimeLevel%n0)*elem(ie)%state%Q(:,:,:,1), dim=3)
+                    sum(elem(ie)%state%dp3d(:,:,:,TimeLevel%n0)*sum(elem(ie)%state%Q(:,:,:,wq(1:nw)), dim=4), dim=3)
             else
                psdry_tmp(:,:,ie) = elem(ie)%state%ps_v(:,:,TimeLevel%n0)
             end if
@@ -1506,7 +1554,7 @@ subroutine read_inidat(dyn_in)
 
          ! 3. guard, set target, scale
          ! Scale dry air only: total-mass target is the requested global-mean dry ps plus the
-         ! global-mean water vapor column, which is held fixed by rescaling wet tracers below.
+         ! global-mean water column, which is held fixed by rescaling wet tracers below.
          if (psdry_mean <= 0._r8) call endrun(subname//' nonpositive global dry surface pressure')
          initial_total_mass = (scale_dry_air_mass + (ps_mean - psdry_mean)) / g_homme
 
@@ -1519,10 +1567,10 @@ subroutine read_inidat(dyn_in)
 
          ! Conserve mass of 'wet' tracers and dry mixing ratio of 'dry' tracers, as CAM SE
          ! prim_set_dry_mass does.  In the moist basis, 'dry' tracers are held as moist Q, so
-         ! keep Q/(1-qv) fixed (physics' dry definition, set_state_pdry); in the dry basis
+         ! keep Q/(1-qw) fixed (qw: the water in dp3d, as in pdeldry); in the dry basis
          ! their Q is already the dry mixing ratio and is left unchanged.
          do ie = nets, nete
-            qv_old(:,:,:) = elem(ie)%state%Q(:,:,:,1)
+            qv_old(:,:,:) = sum(elem(ie)%state%Q(:,:,:,wq(1:nw)), dim=4)
             do m_cnst = 1, qsize
                if (cnst_type(m_cnst) /= 'dry') then
                   elem(ie)%state%Q(:,:,:,m_cnst) = max(qmin(m_cnst), elem(ie)%state%Q(:,:,:,m_cnst) * &
@@ -1533,7 +1581,7 @@ subroutine read_inidat(dyn_in)
                do m_cnst = 1, qsize
                   if (cnst_type(m_cnst) == 'dry') then
                      elem(ie)%state%Q(:,:,:,m_cnst) = elem(ie)%state%Q(:,:,:,m_cnst) * &
-                          (1._r8 - elem(ie)%state%Q(:,:,:,1)) / (1._r8 - qv_old(:,:,:))
+                          (1._r8 - sum(elem(ie)%state%Q(:,:,:,wq(1:nw)), dim=4)) / (1._r8 - qv_old(:,:,:))
                   end if
                end do
             end if
@@ -1544,7 +1592,7 @@ subroutine read_inidat(dyn_in)
          do ie = nets, nete
             if (inic_wet) then
                psdry_tmp(:,:,ie) = elem(ie)%state%ps_v(:,:,TimeLevel%n0) - &
-                    sum(elem(ie)%state%dp3d(:,:,:,TimeLevel%n0)*elem(ie)%state%Q(:,:,:,1), dim=3)
+                    sum(elem(ie)%state%dp3d(:,:,:,TimeLevel%n0)*sum(elem(ie)%state%Q(:,:,:,wq(1:nw)), dim=4), dim=3)
             else
                psdry_tmp(:,:,ie) = elem(ie)%state%ps_v(:,:,TimeLevel%n0)
             end if
@@ -1558,13 +1606,13 @@ subroutine read_inidat(dyn_in)
    end if
 
    ! theta-l is a moist-pressure dycore holding all tracers as moist mixing ratios.
-   ! A PSDRY IC carries dry pressure and dry mixing ratios: add the vapor column to PS
+   ! A PSDRY IC carries dry pressure and dry mixing ratios: add the water column to PS
    ! and convert every tracer to moist, conserving each tracer's mass per level.
    if (.not. inic_wet .and. iam < par%nprocs) then
       do ie = 1, nelemd
          dp_dry(:,:,:) = elem(ie)%state%dp3d(:,:,:,1)          ! hybrid dp from PSDRY
          elem(ie)%state%ps_v(:,:,tl) = elem(ie)%state%ps_v(:,:,tl) + &
-              sum(elem(ie)%state%Q(:,:,:,1)*dp_dry(:,:,:), dim=3)
+              sum(sum(elem(ie)%state%Q(:,:,:,wq(1:nw)), dim=4)*dp_dry(:,:,:), dim=3)
          do k = 1, nlev
             dp_wet(:,:,k) = (hvcoord%hyai(k+1) - hvcoord%hyai(k))*ps0 + &
                             (hvcoord%hybi(k+1) - hvcoord%hybi(k))*elem(ie)%state%ps_v(:,:,tl)
@@ -1586,7 +1634,7 @@ subroutine read_inidat(dyn_in)
       ps=elem(ie)%state%ps_v(:,:,tl)
 #ifdef MODEL_THETA_L
       elem(ie)%state%w_i = 0.0
-      call set_thermostate(elem(ie),ps,elem(ie)%derived%FT,hvcoord,elem(ie)%state%Q(:,:,:,1))
+      call set_thermostate(elem(ie),ps,elem(ie)%derived%FT,hvcoord,elem(ie)%state%Q)
       !FT used as tmp array - reset
       elem(ie)%derived%FT = 0.0
 #else

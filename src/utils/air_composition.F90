@@ -18,6 +18,9 @@ module air_composition
    public :: get_cp_dry
    ! get_cp: (generalized) heat capacity
    public :: get_cp
+   ! SENH heat capacity: theta-l constant-kappa enthalpy, or HOMME preqx's cp (cp* if use_cpstar)
+   logical, public :: senh_constant_kappa = .true.
+   logical, public :: senh_use_cpstar     = .false.
    ! get_R_dry: (generalized) dry air gas constant
    public :: get_R_dry
    ! get_R: Compute generalized R
@@ -659,6 +662,7 @@ CONTAINS
       use cam_abortutils,  only: endrun
       use string_utils,    only: int2str
       use dyn_tests_utils, only: vc_height, vc_moist_pressure, vc_dry_pressure
+      use dycore,          only: dycore_is
       real(r8),           intent(in) :: mmr(:,:,:) ! constituents array
       integer,            intent(in) :: lchnk      ! Chunk number
       integer,            intent(in) :: ncol       ! number of columns
@@ -679,6 +683,23 @@ CONTAINS
         !
         cp_or_cv_dycore(:ncol,:,lchnk)=cp_or_cv_dycore(:ncol,:,lchnk)*&
              (cpairv(:ncol,:,lchnk)-rairv(:ncol,:,lchnk)) /rairv(:ncol,:,lchnk)
+      else if (dycore_is('SENH')) then
+        if (senh_constant_kappa) then
+          call get_R(mmr(:ncol,:,:), thermodynamic_active_species_idx, &
+               cp_or_cv_dycore(:ncol,:,lchnk), fact=to_dry_factor, Rdry=rairv(:ncol,:,lchnk))
+          !
+          ! internal energy coefficient for SENH theta-l, which uses a constant-kappa approximation
+          ! (equation 93 in Eldred et al. 2023; https://rmets.onlinelibrary.wiley.com/doi/epdf/10.1002/qj.4353)
+          ! cp = cpd * R/Rd
+          !
+          cp_or_cv_dycore(:ncol,:,lchnk)=cp_or_cv_dycore(:ncol,:,lchnk)*&
+               cpairv(:ncol,:,lchnk) / rairv(:ncol,:,lchnk)
+        else if (senh_use_cpstar) then
+          call get_cp(mmr(:ncol,:,:),.false.,cp_or_cv_dycore(:ncol,:,lchnk), factor=to_dry_factor,    &
+               active_species_idx_dycore=thermodynamic_active_species_idx,cpdry=cpairv(:ncol,:,lchnk))
+        else
+          cp_or_cv_dycore(:ncol,:,lchnk) = cpairv(:ncol,:,lchnk)
+        end if
       else if (vcoord==vc_moist_pressure) then
         ! no update needed for moist pressure vcoord
       else
