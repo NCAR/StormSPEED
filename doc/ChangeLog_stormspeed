@@ -12,6 +12,105 @@ Newest entries are at the top.  CAM's own history is in doc/ChangeLog.
 
 ===============================================================
 
+Tag name: cam6_4_219_ss.10
+Originator(s): John Truesdale
+Date: Dec 22, 2026
+One-line Summary: SE-NH initial-file writer consistent with condensate loading; condensate-loading and budget gate tests
+Github PR URL: https://github.com/NCAR/StormSPEED/pull/120
+
+Purpose of changes (include the issue number and title text for each relevant GitHub issue):
+- diag_dynvar_ic (senh/stepon.F90) writes 'dry' constituents to initial files as q_moist/(1-qw), qw = the water
+  carried in dp3d (vapor, and the condensates of water_species_in_air with condensate loading on): the inverse of
+  read_inidat's conversion. With loading on, reading a model-written initial file had scaled dry tracers by
+  (1-qv-qc)/(1-qv). Found by the Copilot review of #119. Unchanged for the default water_species_in_air='Q'.
+- New aux_cam_e3sm tests, so condensate loading and the thermodynamic budgets are tested in every round:
+  testmods cam/outfrq9s_thetal_cl and cam/outfrq9s_thetal_kokkos_cl (condensate loading on:
+  water_species_in_air='Q','CLDLIQ','CLDICE','RAINQM','SNOWQM','GRAUQM') and cam/outfrq9s_thetal_budget
+  (thermo_budget_history = .true.); ERS, PET and SMS_D with loading on (theta-l), ERS with loading on
+  (theta-l_kokkos), SMS_D with the budgets on (derecho intel and gnu; SMS_D with loading on also izumi gnu and nag).
+
+Describe any changes made to build system: N/A
+Describe any changes made to the namelist: N/A
+List any changes to the defaults for the boundary datasets: N/A
+Describe any substantial timing or memory changes: N/A
+Code reviewed by: John Truesdale (Copilot review unavailable: premium-request quota exhausted)
+List all files eliminated: N/A
+
+List all files added and what they do:
+A       cime_config/testdefs/testmods_dirs/cam/outfrq9s_thetal_cl/include_user_mods, user_nl_cam
+A       cime_config/testdefs/testmods_dirs/cam/outfrq9s_thetal_kokkos_cl/include_user_mods, user_nl_cam
+A       cime_config/testdefs/testmods_dirs/cam/outfrq9s_thetal_budget/include_user_mods, user_nl_cam
+  - condensate loading on (theta-l, theta-l_kokkos); thermodynamic budgets on (theta-l)
+
+List all existing files that have been modified, and describe the changes:
+M       src/dynamics/senh/stepon.F90
+  - diag_dynvar_ic: dry-constituent factor uses the water in dp3d
+M       cime_config/testdefs/testlist_cam.xml
+  - eleven aux_cam_e3sm tests with the new testmods
+
+If there were any failures reported from running test_driver.sh on any test
+platform, they are listed below with their justification.
+
+derecho/intel/aux_cam_e3sm (vs cam6_4_219_ss.09_e3sm_intel):
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_kokkos_cl (Overall: DIFF) details:
+  PET_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_budget (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_intel.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+     - new test, no cam6_4_219_ss.09 baseline (BASELINE: directory does not exist); all other
+       phases PASS
+  all 35 existing tests PASS (bit-for-bit with cam6_4_219_ss.09)
+
+derecho/gnu/aux_cam_e3sm (vs cam6_4_219_ss.09_e3sm_gnu):
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+  ERS_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos_cl (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_budget (Overall: DIFF) details:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+     - new test, no cam6_4_219_ss.09 baseline (BASELINE: directory does not exist); all other
+       phases PASS
+  all 16 existing tests PASS (bit-for-bit with cam6_4_219_ss.09)
+
+izumi/nag/aux_cam_e3sm (vs cam6_4_219_ss.09_e3sm_nag):
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_nag.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+     - new test, no cam6_4_219_ss.09 baseline (BASELINE: directory does not exist); all other
+       phases PASS
+  all 1 existing tests PASS (bit-for-bit with cam6_4_219_ss.09)
+
+izumi/gnu/aux_cam_e3sm (vs cam6_4_219_ss.09_e3sm_gnu):
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.izumi_gnu.cam-outfrq9s_thetal_cl (Overall: DIFF) details:
+     - new test, no cam6_4_219_ss.09 baseline (BASELINE: directory does not exist); all other
+       phases PASS
+  all 8 existing tests PASS (bit-for-bit with cam6_4_219_ss.09)
+
+izumi/intel/aux_cam_e3sm (vs cam6_4_219_ss.09_e3sm_intel):
+  all 1 existing tests PASS (bit-for-bit with cam6_4_219_ss.09)
+
+derecho/nvhpc/aux_cam_e3sm_canary:
+  SMS_D_Ln9.ne3pg3_ne3pg3_mt232.FHISTC_LTso.derecho_nvhpc.cam-outfrq9s_thetal: PASS (build and run)
+
+derecho/gnu GPU (theta-l_kokkos):
+  SMS_Ln9.ne30pg2_ne30pg2_mt232.FHISTC_LTso.derecho_gnu.cam-outfrq9s_thetal_kokkos_gpu: PASS (build and run)
+
+aux_cam: not run (only an SE-NH file and the test list changed).
+
+Baselines generated: stormspeed_b7995c99_e3sm_intel (40), _gnu (20) (derecho); stormspeed_b7995c99_e3sm_gnu (9),
+  _nag (2), _intel (1) (izumi); renamed to cam6_4_219_ss.10_e3sm_* when tagged.
+Izumi note: the network input-data area was very slow during testing (debug runs exceeded the 20-minute queue
+  limit during initialization); the affected runs were resubmitted with a longer limit, the last one reading
+  from the input-data mirror /project/amp/jet/inputdata_fast (same files, identical answers).
+
+CAM tag used for the baseline comparison tests if different than previous
+tag: N/A
+
+Summarize any changes to answers: bit-for-bit (all existing tests identical to cam6_4_219_ss.09). Runs with
+condensate loading on that start from model-written initial files change (dry tracers are now read back
+correctly).
+
+Known issues: as for cam6_4_219_ss.09; also, a direct initial-file round-trip check (write, read back, compare)
+  is not part of the regression tests (CIME writes initial files only after a run step).
+
+===============================================================
+
 Tag name: cam6_4_219_ss.09
 Originator(s): Nicholas Androski (condensate loading); John Truesdale (integration, testing, fixes)
 Date: Dec 21, 2026
