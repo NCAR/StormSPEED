@@ -2899,6 +2899,57 @@
       <option name="comment">theta-l hydrostatic exact restart</option>
     </options>
   </test>
+  <test compset="FHISTC_LTso" grid="ne3pg3_ne3pg3_mt232" name="ERS_Ln9" testmods="cam/outfrq9s_thetal_cl" supported="false">
+    <machines>
+      <machine name="derecho" compiler="intel" category="aux_cam_e3sm"/>
+      <machine name="derecho" compiler="gnu" category="aux_cam_e3sm"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:20:00</option>
+      <option name="comment">theta-l condensate loading exact restart</option>
+    </options>
+  </test>
+  <test compset="FHISTC_LTso" grid="ne3pg3_ne3pg3_mt232" name="PET_Ln9" testmods="cam/outfrq9s_thetal_cl" supported="false">
+    <machines>
+      <machine name="derecho" compiler="intel" category="aux_cam_e3sm"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:20:00</option>
+      <option name="comment">theta-l condensate loading threading</option>
+    </options>
+  </test>
+  <test compset="FHISTC_LTso" grid="ne3pg3_ne3pg3_mt232" name="SMS_D_Ln9" testmods="cam/outfrq9s_thetal_cl" supported="false">
+    <machines>
+      <machine name="derecho" compiler="intel" category="aux_cam_e3sm"/>
+      <machine name="derecho" compiler="gnu" category="aux_cam_e3sm"/>
+      <machine name="izumi" compiler="gnu" category="aux_cam_e3sm"/>
+      <machine name="izumi" compiler="nag" category="aux_cam_e3sm"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:20:00</option>
+      <option name="comment">theta-l condensate loading debug/FPE</option>
+    </options>
+  </test>
+  <test compset="FHISTC_LTso" grid="ne3pg3_ne3pg3_mt232" name="ERS_Ln9" testmods="cam/outfrq9s_thetal_kokkos_cl" supported="false">
+    <machines>
+      <machine name="derecho" compiler="intel" category="aux_cam_e3sm"/>
+      <machine name="derecho" compiler="gnu" category="aux_cam_e3sm"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:20:00</option>
+      <option name="comment">theta-l_kokkos condensate loading exact restart</option>
+    </options>
+  </test>
+  <test compset="FHISTC_LTso" grid="ne3pg3_ne3pg3_mt232" name="SMS_D_Ln9" testmods="cam/outfrq9s_thetal_budget" supported="false">
+    <machines>
+      <machine name="derecho" compiler="intel" category="aux_cam_e3sm"/>
+      <machine name="derecho" compiler="gnu" category="aux_cam_e3sm"/>
+    </machines>
+    <options>
+      <option name="wallclock">00:20:00</option>
+      <option name="comment">theta-l thermodynamic budgets (dycore_budget checks)</option>
+    </options>
+  </test>
   <test compset="FHISTC_LTso" grid="ne3pg3_ne3pg3_mt232" name="ERP_Ln9" testmods="cam/outfrq9s_thetal" supported="false">
     <machines>
       <machine name="derecho" compiler="intel" category="aux_cam_e3sm"/>
